@@ -1,0 +1,7 @@
+# Packaging strategy (not a completed installer)
+
+Phase 1 is an unpackaged x64 self-contained development build: .NET runtime and Windows App SDK WinUI dependencies are deployed with the app, `WindowsPackageType=None`, asInvoker. The modular Microsoft.WindowsAppSDK.WinUI package avoids shipping unrelated AI/ML/widget components. Copy the entire output directory, never only the exe. Do not infer clean-machine compatibility from a developer-host launch; validate native VC++/Windows dependencies on the supported test image.
+
+Before Phase 3 WinRT recognition, create a real MSIX project with unique identity, logos, appropriate microphone capability, privacy controls and supported target/minimum versions. Verify package identity and speech availability at runtime. A local signing certificate is not trusted or installed automatically. No signing key is checked in.
+
+Phase 7 requires certificate procurement/storage, trusted signing, MSIX/App Installer update-channel decision, identity/version continuity, app-data migration, rollback policy, standard-user install/update/uninstall, SmartScreen/enterprise policy testing and a clean Windows 11 machine. Startup registration is explicit opt-in, never a silent Run-key edit. No installer, updater or signing completion is claimed today.

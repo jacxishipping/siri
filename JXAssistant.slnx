@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/JXAssistant.Core/JXAssistant.Core.csproj" />
+    <Project Path="src/JXAssistant.Infrastructure/JXAssistant.Infrastructure.csproj" />
+    <Project Path="src/JXAssistant.Windows/JXAssistant.Windows.csproj" />
+    <Project Path="src/JXAssistant.App/JXAssistant.App.csproj"><Platform Project="x64" /></Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JXAssistant.Tests/JXAssistant.Tests.csproj" />
+  </Folder>
+</Solution>

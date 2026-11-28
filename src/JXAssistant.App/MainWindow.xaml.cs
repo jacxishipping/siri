@@ -1,0 +1,131 @@
+using System.ComponentModel;
+using JXAssistant.App.ViewModels;
+using JXAssistant.Core;
+using JXAssistant.Windows;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Graphics;
+
+namespace JXAssistant.App;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly AssistantViewModel model;
+    private readonly CancellationToken lifetime;
+    private NativeDesktopIntegration? desktop;
+    private bool allowClose;
+    public DesktopIntegrationStatus? IntegrationStatus { get; private set; }
+    public event Action? ExitRequested;
+
+    public MainWindow(AssistantViewModel model, CancellationToken lifetime)
+    {
+        this.model = model;
+        this.lifetime = lifetime;
+        InitializeComponent();
+        Root.DataContext = model;
+        Title = "JX Assistant";
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBar);
+        Root.ActualThemeChanged += (_, _) => UpdateCaptionTheme();
+        UpdateCaptionTheme();
+        AppWindow.Resize(new SizeInt32(1180, 860));
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "JX.ico");
+        if (File.Exists(icon)) AppWindow.SetIcon(icon);
+        Navigation.SelectedItem = AssistantNav;
+        model.PreferencesApplied += ApplyPreferences;
+        AppWindow.Closing += OnClosing;
+        try
+        {
+            desktop = new NativeDesktopIntegration(icon);
+            desktop.ActivateRequested += ShowAssistant;
+            desktop.ExitRequested += () => ExitRequested?.Invoke();
+            desktop.StatusChanged += () => ApplyPreferences(model.ActivePreferences);
+        }
+        catch (Win32Exception)
+        { model.IntegrationStatus = "Native notification window could not be created. The main window remains usable; close-to-tray is unavailable."; }
+    }
+
+    public void ShowAssistant()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized) presenter.Restore();
+        Activate();
+    }
+
+    private void UpdateCaptionTheme()
+    {
+        var dark = Root.ActualTheme == ElementTheme.Dark;
+        var caption = AppWindow.TitleBar;
+        caption.ButtonBackgroundColor = Colors.Transparent;
+        caption.ButtonInactiveBackgroundColor = Colors.Transparent;
+        caption.ButtonForegroundColor = dark ? Colors.White : Colors.Black;
+        caption.ButtonInactiveForegroundColor = dark ? ColorHelper.FromArgb(255, 160, 160, 160) : ColorHelper.FromArgb(255, 100, 100, 100);
+        caption.ButtonHoverBackgroundColor = dark ? ColorHelper.FromArgb(255, 55, 55, 55) : ColorHelper.FromArgb(255, 225, 225, 225);
+        caption.ButtonHoverForegroundColor = dark ? Colors.White : Colors.Black;
+    }
+
+    public void SetStartupTime(long milliseconds) => StartupTime.Text = $"Initialization: {milliseconds:N0} ms (this host only)";
+
+    private void ApplyPreferences(AppPreferences preferences)
+    {
+        Root.RequestedTheme = preferences.Theme switch
+        { AppTheme.Light => ElementTheme.Light, AppTheme.Dark => ElementTheme.Dark, _ => ElementTheme.Default };
+        if (desktop is not null)
+        {
+            IntegrationStatus = desktop.Apply(preferences.TrayEnabled, preferences.ShortcutEnabled);
+            model.IntegrationStatus = $"Tray: {(IntegrationStatus.TrayAvailable ? "registered" : "not registered")} · Ctrl+Alt+J: {(IntegrationStatus.ShortcutAvailable ? "registered" : "not registered")}. {IntegrationStatus.Notice}";
+        }
+    }
+
+    private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (allowClose) return;
+        args.Cancel = true;
+        if (model.ActivePreferences.CloseToTray && desktop?.IconPresent == true) AppWindow.Hide();
+        else ExitRequested?.Invoke();
+    }
+
+    public void CloseForExit()
+    {
+        allowClose = true;
+        model.PreferencesApplied -= ApplyPreferences;
+        desktop?.Dispose();
+        desktop = null;
+        Close();
+    }
+
+    private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (AssistantPage is null) return;
+        var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+        AssistantPage.Visibility = tag == "assistant" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticsPage.Visibility = tag == "diagnostics" ? Visibility.Visible : Visibility.Collapsed;
+        AboutPage.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs args) => Navigation.SelectedItem = SettingsNav;
+    private async void Save_Click(object sender, RoutedEventArgs args) => await RunOperationAsync(model.SaveAsync);
+    private async void Refresh_Click(object sender, RoutedEventArgs args) => await RunOperationAsync(model.RefreshAsync);
+
+    private async Task RunOperationAsync(Func<CancellationToken, Task> action)
+    {
+        if (lifetime.IsCancellationRequested) return;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        await action(timeout.Token);
+    }
+
+    private async void ClearHistory_Click(object sender, RoutedEventArgs args)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot, Title = "Clear diagnostic history?",
+            Content = "This removes local lifecycle records from SQLite. Operational log files are separate. This cannot be undone.",
+            PrimaryButtonText = "Clear history", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary) await RunOperationAsync(model.ClearHistoryAsync);
+    }
+}
