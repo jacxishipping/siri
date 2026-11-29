@@ -32,16 +32,23 @@ public sealed partial class CommandsView : UserControl
     public void HandleFocusLoss()
     {
         if (model?.IsApprovedApplicationLaunchRunning == true) return;
+        if (model?.HasTaskPlan == true) { confirmation?.Hide(); model.PauseTaskPlanReview(); return; }
         Stop();
     }
-    private void DiscardSuggestion_Click(object sender, RoutedEventArgs args) => model?.DiscardImportedSuggestion();
+    private void DiscardSuggestion_Click(object sender, RoutedEventArgs args) => model?.DiscardAiDraftAndPlan();
+    private async void ReviewNextPlan_Click(object sender, RoutedEventArgs args)
+    { if (model is not null && active && !lifetime.IsCancellationRequested) await model.ReviewNextPlanStepAsync(lifetime); }
+    private void ResumePlan_Click(object sender, RoutedEventArgs args)
+    { if (model is not null && active && !lifetime.IsCancellationRequested) model.ResumeTaskPlanReview(); }
+    private void StopPlan_Click(object sender, RoutedEventArgs args) => model?.StopTaskPlan();
+    private void DiscardPlan_Click(object sender, RoutedEventArgs args) => model?.DiscardTaskPlan();
     private async void Refresh_Click(object sender, RoutedEventArgs args)
     { if (model is not null && active && !lifetime.IsCancellationRequested) await model.RefreshInventoryAsync(lifetime); }
     private async void Prepare_Click(object sender, RoutedEventArgs args)
     { if (model is not null && active && !lifetime.IsCancellationRequested && model.CanPreview) await model.PrepareAsync(lifetime); }
     private void AddRoutine_Click(object sender, RoutedEventArgs args)
     {
-        if (model is null || !active || lifetime.IsCancellationRequested || model.HasImportedSuggestion) return;
+        if (model is null || !active || lifetime.IsCancellationRequested || model.HasImportedSuggestion || model.HasTaskPlan) return;
         try { RoutineActionRequested?.Invoke(model.CaptureRoutineAction()); }
         catch (JXAssistant.Core.Commands.CommandException) { model.Cancel(); }
     }
@@ -72,7 +79,7 @@ public sealed partial class CommandsView : UserControl
         {
             XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = preview.Title,
             Content = new ScrollViewer { MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = new TextBlock { Text = (model.HasImportedSuggestion ? "AI-origin draft. Compare this exact native action with your original request in the workspace. Model output is not authorization.\n\n" : "") + preview.Description + "\n\nOnly approve if every target and change is intended. Stop is not rollback.", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                Content = new TextBlock { Text = (model.HasTaskPlan ? model.TaskPlanApprovalContext : model.HasImportedSuggestion ? "AI-origin draft. Compare this exact native action with your original request in the workspace. Model output is not authorization.\n\n" : "") + preview.Description + "\n\nOnly approve if every target and change is intended. Stop is not rollback.", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
             PrimaryButtonText = "Approve and run", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
         };
         confirmation = dialog;

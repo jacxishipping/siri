@@ -2,6 +2,8 @@
 
 Updated November 29, 2026. This is one implemented connection within the full seven-stage objective, not completion of Windows controls, autonomous desktop automation, hardware acceptance or production readiness.
 
+A separate session-default-off ordered-plan mode now wraps one to eight of these same finite Windows actions. It retains original-request provenance, source revocation, typed full-plan review and fresh per-step broker approval; it is not an autonomous tool loop. Native WinUI handoff acceptance remains open. See [ordered task plans, evidence and limits](AI_TASK_PLANS.md). The single-action workflow below remains available.
+
 ## User-visible workflow
 
 1. Explicitly grant the needed session capability in Windows commands. File operations also require a folder chosen through the native picker.

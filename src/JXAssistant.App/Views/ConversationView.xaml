@@ -58,9 +58,14 @@
     <Expander Header="Windows action suggestions" IsExpanded="{Binding SuggestionsExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="ChatSuggestions">
       <StackPanel Spacing="12">
         <ToggleSwitch Header="Offer action drafts for this session" IsOn="{Binding OfferCommandSuggestions, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatOfferCommands"/>
+        <ToggleSwitch Header="Draft one ordered task plan instead of separate actions" IsOn="{Binding DraftOrderedTaskPlan, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatPlanMode"/>
         <TextBlock Text="Off at startup. Your next Send may offer only enabled Windows capabilities to the provider as proposal schemas. A draft cannot execute, choose permissions, or approve itself. No automatic tool loop or result upload." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         <TextBlock Text="{Binding SuggestionPermissions}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatSuggestionPermissions"/>
         <Button Content="Review Windows permissions" Click="CommandPermissions_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatCommandPermissions"/>
+        <StackPanel Spacing="8" Visibility="{Binding HasTaskPlanSuggestion, Converter={StaticResource BoolVisibility}}">
+          <TextBlock Text="{Binding TaskPlanSuggestionSummary}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatPlanSummary" AutomationProperties.LiveSetting="Polite"/>
+          <Button Content="Inspect ordered plan in Windows commands..." Click="ReviewPlan_Click" AutomationProperties.AutomationId="ChatReviewPlan"/>
+        </StackPanel>
         <ItemsControl ItemsSource="{Binding Suggestions}" AutomationProperties.Name="Unapproved Windows action drafts">
           <ItemsControl.ItemTemplate><DataTemplate>
             <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4">
@@ -74,6 +79,47 @@
         </ItemsControl>
       </StackPanel>
     </Expander>
+    <Expander Header="Saved context for this request" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="ChatPersonalExpander">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Saved notes and completed history are never recalled automatically. Explicitly search the approved local store, select up to four records (8,000 title/text characters total), then review exactly what will be shared with the saved provider. No folders or accounts are searched." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <ToggleSwitch Header="Allow explicit saved-context selection this session" IsOn="{Binding AllowPersonalContext, Mode=TwoWay}" AutomationProperties.AutomationId="ChatPersonalConsent"/>
+        <TextBlock Text="{Binding PersonalContextStatus}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatPersonalStatus" AutomationProperties.LiveSetting="Polite"/>
+        <ContentControl IsEnabled="{Binding IsIdle}" HorizontalContentAlignment="Stretch" IsTabStop="False"><StackPanel Spacing="12">
+          <Button Content="Open Memory &amp; history settings" Click="PersonalSettings_Click" AutomationProperties.AutomationId="ChatPersonalSettings"/>
+          <ComboBox Header="Approved saved record type" SelectedIndex="{Binding PersonalContextKindIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="ChatPersonalKind">
+            <ComboBoxItem Content="Completed conversation history"/><ComboBoxItem Content="User-saved personal notes"/>
+          </ComboBox>
+          <TextBox Header="Local title/text search (nothing is sent)" Text="{Binding PersonalContextQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.AutomationId="ChatPersonalQuery"/>
+          <Button Content="Search approved saved records" Click="SearchPersonal_Click" IsEnabled="{Binding CanSearchPersonalContext}" AutomationProperties.AutomationId="ChatPersonalSearch"/>
+          <TextBlock Text="The selected record type must already be enabled in Memory &amp; history. Search alone does not approve disclosure. Long records are refused rather than silently excerpted." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding PersonalContextMatches}" AutomationProperties.Name="Local saved-context search results">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <StackPanel Spacing="6" Margin="0,4">
+                  <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                  <Button Content="Select for review (not approved)" Tag="{Binding}" Click="AddPersonal_Click" AutomationProperties.AutomationId="ChatPersonalAdd"/>
+                </StackPanel>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Text="{Binding PersonalContextSelectionState}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatPersonalSelectionState"/>
+          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding SelectedPersonalContext}" AutomationProperties.Name="Saved records selected for one request">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <StackPanel Spacing="6" Margin="0,4">
+                  <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Kind}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                  <Button Content="Remove from this request" Tag="{Binding Id}" Click="RemovePersonal_Click" AutomationProperties.AutomationId="ChatPersonalRemove"/>
+                </StackPanel>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Button Content="Clear saved-context selection" Click="ClearPersonal_Click" AutomationProperties.AutomationId="ChatPersonalClear"/>
+          <Button Content="Review saved context and send..." Click="ReviewPersonal_Click" IsEnabled="{Binding CanReviewPersonalContext}" AutomationProperties.AutomationId="ChatPersonalReview"/>
+          <TextBlock Text="Ordinary Send never includes selected saved records. Approval is one-use, expires within two minutes, and is invalidated by prompt, provider, record or privacy changes. This request has no Windows action tools. Its augmented turn/reply are not reused automatically; separately enabled local history may still retain the original question and answer." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </StackPanel></ContentControl>
+      </StackPanel>
+    </Expander>
     <local:VoiceControls x:Name="VoicePanel" />
     <TextBox Header="Message" Text="{Binding Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="86" MaxHeight="180" MaxLength="16000" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatInput">
       <TextBox.KeyboardAccelerators><KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="SendAccelerator_Invoked"/></TextBox.KeyboardAccelerators>
@@ -84,6 +130,6 @@
       <Button Content="New conversation" Click="Clear_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatClear" />
       <ProgressRing IsActive="{Binding IsSending}" Width="20" Height="20" />
     </StackPanel>
-    <TextBlock Text="Ctrl+Enter sends. Replies and action drafts may be wrong. Chat never executes Windows actions; separate approval is required. Conversation content is not saved to disk by JX." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    <TextBlock Text="Ctrl+Enter sends. Replies and action drafts may be wrong. Chat never executes Windows actions; separate approval is required. Local history is saved only when separately enabled in Memory &amp; history; providers may retain sent context." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
   </StackPanel>
 </UserControl>

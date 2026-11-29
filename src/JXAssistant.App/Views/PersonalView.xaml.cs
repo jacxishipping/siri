@@ -2,6 +2,7 @@ using JXAssistant.App.ViewModels;
 using JXAssistant.Core.Memory;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.Windows.Storage.Pickers;
 
 namespace JXAssistant.App.Views;
@@ -11,12 +12,14 @@ public sealed partial class PersonalView : UserControl
     private PersonalViewModel? model;
     private CancellationToken lifetime;
     private nint owner;
+    private ContentDialog? importReview;
+    private CancellationTokenSource? importCancellation;
     private readonly DispatcherTimer retention = new() { Interval = TimeSpan.FromMinutes(1) };
     public event Action<string>? ChatReferenceRequested;
     public PersonalView() { InitializeComponent(); retention.Tick += async (_, _) => { if (model?.IsReady == true && !lifetime.IsCancellationRequested) await model.PruneAsync(lifetime); }; }
     public void Attach(PersonalViewModel viewModel, nint ownerWindow, CancellationToken token)
     { model = viewModel; DataContext = model; owner = ownerWindow; lifetime = token; retention.Start(); }
-    public void Suspend() => model?.Suspend();
+    public void Suspend() { model?.Suspend(); importCancellation?.Cancel(); importReview?.Hide(); }
     private async Task<bool> ConfirmAsync(string title, string message, string action)
     {
         if (lifetime.IsCancellationRequested) return false;
@@ -52,6 +55,51 @@ public sealed partial class PersonalView : UserControl
     { if (model is not null && model.CanDelete && await ConfirmAsync("Delete selected record?", model.SelectionLabel + "\n\nDelete this saved record locally? This cannot be undone in JX.", "Delete record")) await model.DeleteSelectedAsync(lifetime); }
     private async void Clear_Click(object sender, RoutedEventArgs args)
     { if (model is not null && await ConfirmAsync("Delete saved records?", "Delete every saved record of the selected type? This does not turn off future saving. Use the privacy controls above to disable saving and delete together.", "Delete all of this type")) await model.ClearKindAsync(lifetime); }
+    private async void Import_Click(object sender, RoutedEventArgs args)
+    {
+        if (model is null || !model.CanImport || importCancellation is not null || lifetime.IsCancellationRequested) return;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        importCancellation = cancellation;
+        try
+        {
+            await model.ImportAsync(async token =>
+            {
+                var picker = new FileOpenPicker(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(owner)) { Title = "Choose one JX personal export to review", CommitButtonText = "Review this export" };
+                picker.FileTypeFilter.Add(".json");
+                var file = await picker.PickSingleFileAsync().AsTask(token);
+                if (file is null) return null;
+                token.ThrowIfCancellationRequested();
+                return await model.ReadImportFileAsync(file.Path, token);
+            }, ShowImportReviewAsync, cancellation.Token);
+        }
+        finally { if (ReferenceEquals(importCancellation, cancellation)) importCancellation = null; }
+    }
+    private async Task<bool> ShowImportReviewAsync(PersonalImportReview review, CancellationToken token)
+    {
+        if (token.IsCancellationRequested) return false;
+        var details = new TextBox { Header = "Exact proposed record and disposition", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, MinHeight = 120, MaxHeight = 220 };
+        AutomationProperties.SetAutomationId(details, "PersonalImportDetails");
+        var records = new ComboBox { Header = "Inspect records (all Add entries are proposed)", ItemsSource = review.Entries, DisplayMemberPath = nameof(PersonalImportEntry.Label), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(records, "PersonalImportRecords");
+        var content = new StackPanel { Spacing = 12 };
+        content.Children.Add(new TextBlock { Text = review.Summary, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        content.Children.Add(records); content.Children.Add(details);
+        var dialog = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = "Review local personal-data import",
+            Content = new ScrollViewer { MaxHeight = 440, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = content },
+            PrimaryButtonText = $"Import {review.AddCount} new records", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close, IsPrimaryButtonEnabled = false };
+        records.SelectionChanged += (_, _) =>
+        {
+            if (records.SelectedItem is not PersonalImportEntry entry) { dialog.IsPrimaryButtonEnabled = false; return; }
+            details.Text = entry.Details;
+            dialog.IsPrimaryButtonEnabled = review.AddCount > 0 && string.Equals(CanonicalImportReview(details.Text), CanonicalImportReview(entry.Details), StringComparison.Ordinal);
+        };
+        if (review.Entries.Count > 0) records.SelectedIndex = 0;
+        importReview = dialog;
+        using var registration = token.Register(() => DispatcherQueue.TryEnqueue(() => dialog.Hide()));
+        try { return await dialog.ShowAsync() == ContentDialogResult.Primary && !token.IsCancellationRequested; }
+        finally { if (ReferenceEquals(importReview, dialog)) importReview = null; details.Text = ""; records.ItemsSource = null; }
+    }
+    private static string CanonicalImportReview(string value) => value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
     private async void Export_Click(object sender, RoutedEventArgs args)
     {
         if (model is null || !model.IsIdle || !await ConfirmAsync("Export unencrypted personal data?", "All saved records of the selected type will be written as readable JSON to a file you choose. Anyone with file access can read it. JX retention and deletion do not remove exported copies. Cancel the picker to write nothing.", "Choose export file")) return;

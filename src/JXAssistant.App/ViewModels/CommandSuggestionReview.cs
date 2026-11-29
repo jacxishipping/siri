@@ -24,6 +24,7 @@ public sealed partial class CommandsViewModel
     public async Task ImportCommandSuggestionAsync(CommandSuggestion suggestion, CancellationToken token)
     {
         if (busy || disposed) return;
+        if (taskPlan is not null && !ReferenceEquals(taskPlanStep, suggestion)) { Status = "Discard the current AI plan before reviewing a separate draft."; return; }
         DiscardImportedSuggestion(); Cancel(); ClearOutput();
         if (!IsCurrent(suggestion)) { Status = "The AI draft expired or its permissions changed. Nothing executed."; return; }
         ResetSuggestionInputs();
@@ -91,6 +92,7 @@ public sealed partial class CommandsViewModel
     }
     public void Stop()
     {
+        if (taskPlan is not null) StopTaskPlan();
         if (importedSuggestion is null) Cancel(); else DiscardImportedSuggestion();
         ClearOutput();
     }

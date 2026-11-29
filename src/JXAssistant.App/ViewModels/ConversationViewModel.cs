@@ -30,11 +30,13 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     private readonly IChatProvider provider;
     private readonly CommandPermissions commandPermissions;
     private readonly IPersonalStore? personal;
-    public ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider, CommandPermissions? commandPermissions = null, IPersonalStore? personal = null)
+    public ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider, CommandPermissions? commandPermissions = null, IPersonalStore? personal = null, TimeProvider? contextClock = null)
     {
         this.configurationStore = configurationStore; this.vault = vault; this.provider = provider; this.personal = personal;
         this.commandPermissions = commandPermissions ?? new();
         this.commandPermissions.Changed += CommandPermissionsChanged;
+        personalContextClock = contextClock ?? TimeProvider.System;
+        InitializePersonalContext();
     }
     private CancellationTokenSource? requestCancellation;
     private TaskCompletionSource idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -114,7 +116,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
         if (!Begin()) return;
         try
         {
-            RevokeCommandSuggestions(true);
+            RevokeCommandSuggestions(true); DiscardPersonalContextReview();
             var configuration = EditedConfiguration();
             configuration.Validate(configuration.Enabled);
             var changed = configuration.CredentialScope != ActiveConfiguration.CredentialScope || configuration.Model != ActiveConfiguration.Model;
@@ -137,7 +139,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
         if (!Begin()) return;
         try
         {
-            RevokeCommandSuggestions(true);
+            RevokeCommandSuggestions(true); DiscardPersonalContextReview();
             await vault.DeleteAsync(ActiveConfiguration.CredentialScope, cancellationToken);
             await RefreshKeyStatusAsync(cancellationToken);
             Status = "The saved key for the saved endpoint was removed. Other endpoint credentials were not changed. No network request was made.";
@@ -146,7 +148,10 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
         finally { End(); }
     }
 
-    public async Task SendAsync(CancellationToken cancellationToken = default)
+    public Task SendAsync(CancellationToken cancellationToken = default) => SendCoreAsync(null, cancellationToken);
+    public Task SendWithPersonalContextAsync(PersonalContextReview review, CancellationToken cancellationToken = default)
+    { ArgumentNullException.ThrowIfNull(review); return SendCoreAsync(review, cancellationToken); }
+    private async Task SendCoreAsync(PersonalContextReview? personalReview, CancellationToken cancellationToken)
     {
         if (!Begin()) return;
         ConversationEntry? answer = null;
@@ -159,14 +164,19 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             if (!MatchesSavedConfiguration())
             { Status = "Provider configuration has unsaved changes. Review endpoint consent and save before sending; nothing was sent."; return; }
             ActiveConfiguration.Validate(true);
-            RevokeCommandSuggestions();
-            var permission = commandPermissions.Snapshot;
-            var capabilities = OfferCommandSuggestions ? AvailableProposalCapabilities : CommandCapability.None;
-            var epoch = suggestionEpoch;
-            var messages = context.Build(prompt, ActiveConfiguration.MaxContextCharacters, capabilities);
-            var historyTicket = personal?.BeginHistory();
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             requestCancellation = cancellation;
+            Status = personalReview is null ? "Preparing the provider request. Stop cancels pending work." : "Validating the reviewed saved context before sending. Stop cancels pending work.";
+            var savedContext = await ConsumePersonalReviewAsync(personalReview, prompt, cancellation.Token);
+            var requestConfiguration = personalReview?.Configuration ?? ActiveConfiguration;
+            RevokeCommandSuggestions();
+            var permission = commandPermissions.Snapshot;
+            var capabilities = savedContext is null && OfferCommandSuggestions ? AvailableProposalCapabilities : CommandCapability.None;
+            var epoch = suggestionEpoch;
+            var proposeTaskPlan = savedContext is null && OfferCommandSuggestions && DraftOrderedTaskPlan;
+            var messages = personalReview?.Messages ?? context.Build(prompt, ActiveConfiguration.MaxContextCharacters, capabilities, proposeTaskPlan: proposeTaskPlan);
+            var historyTicket = personal?.BeginHistory();
+            cancellation.Token.ThrowIfCancellationRequested();
             IsSending = true;
             Draft = "";
             Messages.Add(new("You", prompt, "Sent"));
@@ -176,7 +186,11 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             var lastFlush = Stopwatch.GetTimestamp();
             string? finish = null;
             var proposals = new List<ToolCallProposal>();
-            await foreach (var update in provider.StreamAsync(new(ActiveConfiguration, messages, capabilities), cancellation.Token))
+            if (savedContext is not null && (PersonalContextSource?.IsContextCurrent(savedContext) != true || !Enabled
+                || requestConfiguration != ActiveConfiguration || !MatchesSavedConfiguration()))
+                throw new PersonalDataException("Saved context or destination changed before handoff. Nothing was sent.");
+            cancellation.Token.ThrowIfCancellationRequested();
+            await foreach (var update in provider.StreamAsync(new(requestConfiguration, messages, capabilities, proposeTaskPlan), cancellation.Token))
             {
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (finish is not null) throw new AiException(AiFailure.InvalidResponse);
@@ -209,10 +223,20 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
                 {
                     if (finish != "tool_calls" || epoch != suggestionEpoch || !OfferCommandSuggestions
                         || permission.Version != commandPermissions.Snapshot.Version) throw new AiException(AiFailure.ToolBlocked);
-                    var drafts = CommandSuggestions.ParseBatch(proposals, capabilities);
-                    PublishCommandSuggestions(drafts, prompt, permission.Version);
-                    answer.SetState("Proposal only; nothing executed");
-                    Status = "Windows action drafts are ready for separate review. Nothing executed. Action results and local Windows data are not sent to the provider.";
+                    if (proposeTaskPlan)
+                    {
+                        if (!DraftOrderedTaskPlan) throw new AiException(AiFailure.ToolBlocked);
+                        PublishTaskPlan(TaskPlans.Parse(proposals, capabilities), prompt, permission.Version);
+                        answer.SetState("Ordered plan proposal only; nothing executed");
+                        Status = "An ordered task plan is ready for whole-plan inspection and separate native approval of every step. Nothing executed; results stay local.";
+                    }
+                    else
+                    {
+                        var drafts = CommandSuggestions.ParseBatch(proposals, capabilities);
+                        PublishCommandSuggestions(drafts, prompt, permission.Version);
+                        answer.SetState("Proposal only; nothing executed");
+                        Status = "Windows action drafts are ready for separate review. Nothing executed. Action results and local Windows data are not sent to the provider.";
+                    }
                 }
             }
             else if (finish == "length")
@@ -232,9 +256,10 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             }
             else if (finish == "stop" && answer.Content.Length > 0)
             {
-                context.AppendCompleted(prompt, answer.Content);
+                if (savedContext is null) context.AppendCompleted(prompt, answer.Content);
                 answer.SetState("Complete");
-                Status = "Response complete. No Windows action was executed.";
+                Status = savedContext is null ? "Response complete. No Windows action was executed."
+                    : "Response complete using the reviewed saved context once. This turn and reply are not carried into later requests. No Windows action was executed.";
                 try
                 {
                     var saved = personal is not null && await personal.RecordTurnAsync(historyTicket, prompt, answer.Content, cancellation.Token);
@@ -259,6 +284,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
         finally
         {
             requestCancellation = null;
+            FinishPersonalContextSend(personalReview);
             IsSending = false;
             if (!complete && string.IsNullOrEmpty(Draft)) Draft = prompt;
             PruneTranscript();
@@ -268,6 +294,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
 
     public void Cancel()
     {
+        DiscardPersonalContextReview();
         RevokeCommandSuggestions();
         if (requestCancellation is null) { Status = "Pending AI action drafts revoked. Nothing was executed by chat."; return; }
         requestCancellation.Cancel();
@@ -277,7 +304,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     public void ClearConversation()
     {
         if (busy || disposed) return;
-        RevokeCommandSuggestions(); context.Clear(); Messages.Clear(); Draft = "";
+        ClearPersonalContext(); RevokeCommandSuggestions(); context.Clear(); Messages.Clear(); Draft = "";
         Status = "Conversation cleared from this session. This does not delete opted-in local history; use Memory & history to delete saved records. Provider-held data is not erased.";
     }
 
@@ -317,7 +344,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
         NotifyBusy(); return true;
     }
     private void End() { busy = false; idle.TrySetResult(); NotifyBusy(); }
-    private void NotifyBusy() { Changed(nameof(IsBusy)); Changed(nameof(IsIdle)); Changed(nameof(CanSend)); }
+    private void NotifyBusy() { Changed(nameof(IsBusy)); Changed(nameof(IsIdle)); Changed(nameof(CanSend)); Changed(nameof(CanStop)); NotifyPersonalContext(); }
     private static int Whole(double value)
     {
         if (!double.IsFinite(value) || value != Math.Truncate(value) || value < 0 || value > 100000)
@@ -327,6 +354,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     private static string SafeError(Exception exception) => exception switch
     {
         AiException ai => ai.Message,
+        PersonalDataException personalError => personalError.Message,
         OperationCanceledException => "Canceled. Partial output is incomplete and was not added to future context. The canceled request was not automatically retried.",
         ArgumentException => "Check the provider URL, model and numeric limits. Use HTTPS or a literal loopback HTTP address; enable endpoint consent before sending. Keys must have no spaces or line breaks.",
         UnauthorizedAccessException => "Windows denied access to local configuration or credentials. Check folder permissions; no elevation was requested.",
@@ -337,11 +365,14 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
+        if (name is nameof(Draft) or nameof(ProtocolIndex) or nameof(BaseUrl) or nameof(Model) or nameof(AnthropicWorkspaceId) or nameof(Enabled)
+            or nameof(Streaming) or nameof(IncludeTemperature) or nameof(Temperature) or nameof(MaxOutputTokens)
+            or nameof(MaxContextCharacters) or nameof(TimeoutSeconds) or nameof(MaxRetries)) DiscardPersonalContextReview();
         if (name is nameof(ProtocolIndex) or nameof(BaseUrl) or nameof(Model) or nameof(AnthropicWorkspaceId) or nameof(Enabled)
             or nameof(Streaming) or nameof(IncludeTemperature) or nameof(Temperature) or nameof(MaxOutputTokens)
             or nameof(MaxContextCharacters) or nameof(TimeoutSeconds) or nameof(MaxRetries)) RevokeCommandSuggestions(true);
-        Changed(name); Changed(nameof(CanSend)); Changed(nameof(CanStop)); return true;
+        Changed(name); Changed(nameof(CanSend)); Changed(nameof(CanStop)); Changed(nameof(CanReviewPersonalContext)); return true;
     }
     private void Changed(string? name) => PropertyChanged?.Invoke(this, new(name));
-    public void Dispose() { if (disposed) return; disposed = true; commandPermissions.Changed -= CommandPermissionsChanged; RevokeCommandSuggestions(true); Changed(nameof(CanSend)); }
+    public void Dispose() { if (disposed) return; disposed = true; if (PersonalContextSource is { } source) source.ContextInvalidated -= QueuePersonalContextInvalidation; ClearPersonalContext(); commandPermissions.Changed -= CommandPermissionsChanged; RevokeCommandSuggestions(true); Changed(nameof(CanSend)); }
 }

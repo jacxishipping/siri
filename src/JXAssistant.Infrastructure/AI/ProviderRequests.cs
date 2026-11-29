@@ -48,7 +48,7 @@ internal static class ProviderRequests
             if (configuration.IncludeTemperature) body["temperature"] = configuration.Temperature;
             if (configuration.Protocol == AiProtocol.OpenAi) body["store"] = false;
         }
-        var tools = CommandSuggestions.Definitions(request.ProposalCapabilities);
+        var tools = request.ProposeTaskPlan ? TaskPlans.Definitions(request.ProposalCapabilities) : CommandSuggestions.Definitions(request.ProposalCapabilities);
         if (tools.Count > 0)
         {
             if (configuration.Protocol == AiProtocol.Gemini)

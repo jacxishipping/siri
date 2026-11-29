@@ -3,6 +3,7 @@ using System.Text;
 namespace JXAssistant.Core.Memory;
 
 public enum PersonalKind { History, Memory }
+public enum PersonalOrigin { Local, Imported }
 public sealed record PersonalOptions(bool HistoryEnabled = false, bool MemoryEnabled = false, int RetentionDays = 30)
 {
     public bool Allows(PersonalKind kind) => kind switch
@@ -18,10 +19,10 @@ public sealed record PersonalOptions(bool HistoryEnabled = false, bool MemoryEna
 }
 public sealed record HistoryTicket(Guid Store, long Generation);
 public sealed record PersonalItem(Guid Id, PersonalKind Kind, string Title, string Text,
-    DateTimeOffset CreatedUtc, DateTimeOffset ModifiedUtc, long Revision);
-public sealed record PersonalMatch(Guid Id, PersonalKind Kind, string Title, DateTimeOffset CreatedUtc, long Revision)
+    DateTimeOffset CreatedUtc, DateTimeOffset ModifiedUtc, long Revision, PersonalOrigin Origin = PersonalOrigin.Local);
+public sealed record PersonalMatch(Guid Id, PersonalKind Kind, string Title, DateTimeOffset CreatedUtc, long Revision, PersonalOrigin Origin = PersonalOrigin.Local)
 {
-    public string Label => $"{CreatedUtc.ToLocalTime():g} | {Title}";
+    public string Label => $"{(Origin == PersonalOrigin.Imported ? "Imported external data | " : "")}{CreatedUtc.ToLocalTime():g} | {Title}";
 }
 public sealed class PersonalDataException(string message) : Exception(message);
 
@@ -63,7 +64,7 @@ public static class PersonalRules
     }
     public static void ValidateItem(PersonalItem item)
     {
-        if (item.Id == Guid.Empty || !Enum.IsDefined(item.Kind) || item.Revision < 1 || item.CreatedUtc.Offset != TimeSpan.Zero
+        if (item.Id == Guid.Empty || !Enum.IsDefined(item.Kind) || item.Revision < 1 || !Enum.IsDefined(item.Origin) || item.CreatedUtc.Offset != TimeSpan.Zero
             || item.ModifiedUtc.Offset != TimeSpan.Zero || item.ModifiedUtc < item.CreatedUtc)
             throw new PersonalDataException("A personal record is invalid. No content was loaded.");
         ValidateText(item.Title, 120, true);

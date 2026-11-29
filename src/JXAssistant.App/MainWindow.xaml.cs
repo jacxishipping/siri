@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
         DesktopActivity.DataContext = automation;
         DesktopPage.Attach(automation, lifetime);
         PersonalPage.Attach(personal, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
+        ConversationPage.PersonalContextSettingsRequested += () => Navigation.SelectedItem = PersonalNav;
         ReminderPage.Attach(reminders, lifetime);
         RoutinePage.Attach(routines, lifetime);
         RoutinePage.ComposeRequested += () => Navigation.SelectedItem = CommandsNav;
@@ -54,6 +55,14 @@ public sealed partial class MainWindow : Window
             if (suggestion is null) return;
             Navigation.SelectedItem = CommandsNav;
             await commands.ImportCommandSuggestionAsync(suggestion, lifetime);
+        };
+        ConversationPage.TaskPlanReviewRequested += async () =>
+        {
+            if (lifetime.IsCancellationRequested) return;
+            var plan = conversation.TakeTaskPlanSuggestion();
+            if (plan is null) return;
+            Navigation.SelectedItem = CommandsNav;
+            await commands.ImportTaskPlanAsync(plan, lifetime);
         };
         Activated += (_, args) =>
         {

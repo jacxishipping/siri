@@ -29,6 +29,21 @@
         </StackPanel>
       </StackPanel>
     </Expander>
+    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Visibility="{Binding HasTaskPlan, Converter={StaticResource BoolVisibility}}">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Inspect the complete AI task plan" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+        <TextBlock Text="{Binding TaskPlanState}" TextWrapping="Wrap" AutomationProperties.AutomationId="CommandPlanState" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock Text="{Binding TaskPlanNotice}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="Original request - not authorization" FontWeight="SemiBold"/>
+        <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled"><TextBlock Text="{Binding TaskPlanOriginalRequest}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandPlanOriginalRequest"/></ScrollViewer>
+        <TextBlock Text="Ordered inputs, dependencies and required verification" FontWeight="SemiBold"/>
+        <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled"><TextBlock Text="{Binding TaskPlanSteps}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandPlanSteps"/></ScrollViewer>
+        <Button Content="Review next planned step" Click="ReviewNextPlan_Click" IsEnabled="{Binding CanReviewNextPlanStep}" AutomationProperties.AutomationId="CommandPlanNext"/>
+        <Button Content="Resume paused review - no approval restored" Click="ResumePlan_Click" IsEnabled="{Binding CanResumeTaskPlanReview}" AutomationProperties.AutomationId="CommandPlanResume"/>
+        <Button Content="Stop AI plan - no rollback" Click="StopPlan_Click" AutomationProperties.AutomationId="CommandPlanStop"/>
+        <Button Content="Discard AI plan and clear copied inputs" Click="DiscardPlan_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandPlanDiscard"/>
+      </StackPanel>
+    </Border>
     <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Visibility="{Binding HasImportedSuggestion, Converter={StaticResource BoolVisibility}}">
       <StackPanel Spacing="10">
         <TextBlock Text="Reviewing an AI-origin draft" Style="{ThemeResource SubtitleTextBlockStyle}"/>
@@ -59,7 +74,7 @@
       </StackPanel>
     </StackPanel>
     </ContentControl>
-    <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Create action preview" Click="Prepare_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandPrepare"/><Button Content="Add to routine draft" Click="AddRoutine_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandAddRoutine"/></StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Create action preview" Click="Prepare_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandPrepare"/><Button Content="Add to routine draft" Click="AddRoutine_Click" IsEnabled="{Binding CanCaptureRoutineAction}" AutomationProperties.AutomationId="CommandAddRoutine"/></StackPanel>
     <TextBlock Text="Add to routine copies a manually composed typed action, not permission or approval. AI-origin drafts cannot be transferred into routines." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
       <StackPanel Spacing="10">

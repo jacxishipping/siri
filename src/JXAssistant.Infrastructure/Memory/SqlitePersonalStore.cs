@@ -7,7 +7,7 @@ using Microsoft.Data.Sqlite;
 
 namespace JXAssistant.Infrastructure.Memory;
 
-public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protector, TimeProvider clock) : IPersonalStore, IDisposable
+public sealed partial class SqlitePersonalStore(DataPaths paths, ISecretProtector protector, TimeProvider clock) : IPersonalStore, IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly object state = new();
@@ -29,10 +29,10 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
             using var command = connection.CreateCommand();
             command.CommandText = "PRAGMA user_version;";
             var version = Convert.ToInt32(command.ExecuteScalar());
-            if (version is < 0 or > 1) throw new PersonalDataException("Personal storage belongs to an unsupported version. It was not opened or downgraded.");
+            if (version is < 0 or > 2) throw new PersonalDataException("Personal storage belongs to an unsupported version. It was not opened or downgraded.");
             using var transaction = connection.BeginTransaction();
             command.Transaction = transaction;
-            command.CommandText = "CREATE TABLE IF NOT EXISTS personal_options(id INTEGER PRIMARY KEY CHECK(id=1), history INTEGER NOT NULL, memory INTEGER NOT NULL, retention INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS personal_items(id TEXT PRIMARY KEY, kind INTEGER NOT NULL, created_utc INTEGER NOT NULL, payload BLOB NOT NULL); INSERT OR IGNORE INTO personal_options VALUES(1,0,0,30); PRAGMA user_version=1;";
+            command.CommandText = "CREATE TABLE IF NOT EXISTS personal_options(id INTEGER PRIMARY KEY CHECK(id=1), history INTEGER NOT NULL, memory INTEGER NOT NULL, retention INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS personal_items(id TEXT PRIMARY KEY, kind INTEGER NOT NULL, created_utc INTEGER NOT NULL, payload BLOB NOT NULL); INSERT OR IGNORE INTO personal_options VALUES(1,0,0,30); PRAGMA user_version=2;";
             command.ExecuteNonQuery();
             command.CommandText = "SELECT history,memory,retention FROM personal_options WHERE id=1;";
             PersonalOptions loaded;
@@ -86,6 +86,7 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
     public async Task SetOptionsAsync(PersonalOptions requested, CancellationToken cancellationToken = default)
     {
         requested.Validate();
+        InvalidatePersonalContexts();
         long revision;
         lock (state)
         {
@@ -125,7 +126,7 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
             var snapshot = ReadKind(connection, kind, cancellationToken);
             if (!Options.Allows(kind)) return Array.Empty<PersonalMatch>();
             return snapshot.Where(item => query.Length == 0 || item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || item.Text.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .Select(item => new PersonalMatch(item.Id, item.Kind, item.Title, item.CreatedUtc, item.Revision)).ToArray();
+                .Select(item => new PersonalMatch(item.Id, item.Kind, item.Title, item.CreatedUtc, item.Revision, item.Origin)).ToArray();
         }, cancellationToken);
     }
     public Task<PersonalItem?> ReadAsync(Guid id, CancellationToken cancellationToken = default) => RunAsync(connection =>
@@ -137,6 +138,7 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
     public Task<PersonalItem> SaveMemoryAsync(Guid? id, long expectedRevision, string title, string text, CancellationToken cancellationToken = default)
     {
         PersonalRules.ValidateText(title, 120, true); PersonalRules.ValidateText(text, PersonalRules.MaximumMemoryCharacters);
+        InvalidatePersonalContexts();
         long permit;
         lock (state)
         {
@@ -153,7 +155,7 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
                 throw new PersonalDataException("This note changed, expired or was deleted. Refresh before editing it.");
             var now = clock.GetUtcNow().ToUniversalTime();
             if (old is not null && now < old.ModifiedUtc) now = old.ModifiedUtc;
-            var item = new PersonalItem(id ?? Guid.NewGuid(), PersonalKind.Memory, title, text, old?.CreatedUtc ?? now, now, (old?.Revision ?? 0) + 1);
+            var item = new PersonalItem(id ?? Guid.NewGuid(), PersonalKind.Memory, title, text, old?.CreatedUtc ?? now, now, (old?.Revision ?? 0) + 1, old?.Origin ?? PersonalOrigin.Local);
             Insert(connection, transaction, item, old is not null);
             CheckCapacity(connection, transaction);
             lock (state)
@@ -164,16 +166,21 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
             return item;
         }, cancellationToken);
     }
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => RunAsync(connection =>
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        InvalidatePersonalContexts();
+        return RunAsync(connection =>
+        {
         using var command = connection.CreateCommand(); command.CommandText = "DELETE FROM personal_items WHERE id=$id;";
         command.Parameters.AddWithValue("$id", id.ToString("N")); command.ExecuteNonQuery();
         lock (state) generation++;
         return true;
-    }, cancellationToken);
+        }, cancellationToken);
+    }
     public Task ClearAsync(PersonalKind kind, CancellationToken cancellationToken = default)
     {
         ValidateKind(kind);
+        InvalidatePersonalContexts();
         lock (state) { if (kind == PersonalKind.History) generation++; else memoryGeneration++; }
         return RunAsync(connection =>
         {
@@ -191,12 +198,12 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
             Prune(connection, null, Options);
             var entries = Options.Allows(kind) ? ReadKind(connection, kind, cancellationToken) : [];
             if (!Options.Allows(kind)) entries.Clear();
-            return JsonSerializer.SerializeToUtf8Bytes(new { Format = "JXAssistant.Personal", Version = 1, ExportedUtc = clock.GetUtcNow(), Kind = kind.ToString(), Entries = entries });
+            return JsonSerializer.SerializeToUtf8Bytes(new { Format = "JXAssistant.Personal", Version = 2, ExportedUtc = clock.GetUtcNow(), Kind = kind.ToString(), Entries = entries });
         }, cancellationToken);
     }
-    private List<PersonalItem> ReadKind(SqliteConnection connection, PersonalKind kind, CancellationToken cancellationToken)
+    private List<PersonalItem> ReadKind(SqliteConnection connection, PersonalKind kind, CancellationToken cancellationToken, SqliteTransaction? transaction = null)
     {
-        using var command = connection.CreateCommand();
+        using var command = connection.CreateCommand(); command.Transaction = transaction;
         command.CommandText = "SELECT id,payload FROM personal_items WHERE kind=$kind ORDER BY created_utc DESC,rowid DESC LIMIT 201;";
         command.Parameters.AddWithValue("$kind", (int)kind);
         using var reader = command.ExecuteReader();
@@ -280,5 +287,5 @@ public sealed class SqlitePersonalStore(DataPaths paths, ISecretProtector protec
         finally { gate.Release(); }
     }
     private static void ValidateKind(PersonalKind kind) { if (!Enum.IsDefined(kind)) throw new ArgumentException("Choose history or personal memory."); }
-    public void Dispose() => gate.Dispose();
+    public void Dispose() { InvalidatePersonalContexts(); lock (state) ready = false; gate.Dispose(); }
 }

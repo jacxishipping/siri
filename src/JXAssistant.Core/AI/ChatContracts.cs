@@ -5,7 +5,7 @@ namespace JXAssistant.Core.AI;
 
 public enum ChatRole { System, User, Assistant }
 public sealed record ChatMessage(ChatRole Role, string Content);
-public sealed record ChatRequest(AiConfiguration Configuration, IReadOnlyList<ChatMessage> Messages, CommandCapability ProposalCapabilities = CommandCapability.None);
+public sealed record ChatRequest(AiConfiguration Configuration, IReadOnlyList<ChatMessage> Messages, CommandCapability ProposalCapabilities = CommandCapability.None, bool ProposeTaskPlan = false);
 public abstract record ChatUpdate;
 public sealed record TextDelta(string Text) : ChatUpdate;
 public sealed record ToolProposalUpdate(ToolCallProposal Proposal) : ChatUpdate;

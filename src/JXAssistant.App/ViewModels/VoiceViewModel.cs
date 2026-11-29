@@ -61,6 +61,10 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
     private TaskCompletionSource? idle;
     private TaskCompletionSource? recordingIdle;
     private bool interruptingPlayback;
+    private bool automaticCapture;
+    private string audioProcessing = "Automatic utterance capture requests Windows communications processing. Effect availability and acoustic quality depend on the endpoint; nothing is listening now.";
+    public bool IsAutomaticCapture => automaticCapture;
+    public string AudioProcessingNotice { get => audioProcessing; private set => Set(ref audioProcessing, value); }
     public Task WhenIdle => recordingIdle?.Task ?? idle?.Task ?? Task.CompletedTask;
     public long InterruptionVersion { get; private set; }
     public VoiceStage Stage { get => stage; private set { if (Set(ref stage, value)) RefreshCommands(); } }
@@ -69,15 +73,16 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
     public string ActivityLabel => Stage switch
     {
         VoiceStage.Starting => "Opening selected microphone",
-        VoiceStage.Capturing => "Microphone recording (maximum 30 seconds)",
+        VoiceStage.Calibrating => "Microphone active: measuring ambient audio",
+        VoiceStage.Capturing => automaticCapture ? "Microphone recording; automatic pause detection (maximum 30 seconds)" : "Microphone recording (maximum 30 seconds)",
         VoiceStage.Recognizing => "Recognizing; microphone capture ended",
         VoiceStage.Speaking => "Speaking; microphone off",
         VoiceStage.Inspecting => "Checking speech devices; microphone off",
         _ => interruptingPlayback ? "Finishing playback before microphone capture" : "Microphone off"
     };
     public bool CanStart => !disposed && recordingIdle is null && (Stage is VoiceStage.Idle or VoiceStage.Speaking) && AllowMicrophone && SelectedMicrophone is not null && SelectedRecognizer is not null;
-    public bool CanFinish => interruptingPlayback || Stage is VoiceStage.Starting or VoiceStage.Capturing;
-    public bool CanHold => CanStart || CanFinish;
+    public bool CanFinish => interruptingPlayback || Stage is VoiceStage.Starting or VoiceStage.Capturing or VoiceStage.Calibrating;
+    public bool CanHold => !automaticCapture && (CanStart || CanFinish);
     public bool CanSpeak => IsIdle && SpeakReplies && SelectedVoice is not null;
     public string Transcript { get => transcript; set { Set(ref transcript, value); } }
     public string Partial { get => partial; private set => Set(ref partial, value); }
@@ -87,7 +92,7 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
     public VoiceChoice? SelectedMicrophone
     {
         get => microphone;
-        set { if (Set(ref microphone, value)) { AllowMicrophone = false; if (CanFinish || Stage == VoiceStage.Recognizing) Cancel(); RefreshCommands(); } }
+        set { if (Set(ref microphone, value)) { AudioProcessingNotice = "Processing has not been checked for this microphone. A new capture requires explicit selection, session consent and Start."; AllowMicrophone = false; if (CanFinish || Stage == VoiceStage.Recognizing) Cancel(); RefreshCommands(); } }
     }
     public VoiceChoice? SelectedRecognizer
     {
@@ -136,13 +141,16 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
         finally { End(); }
     }
 
-    public async Task StartRecordingAsync(CancellationToken token = default)
+    public Task StartRecordingAsync(CancellationToken token = default) => StartInputAsync(false, token);
+    public Task StartUtteranceAsync(CancellationToken token = default) => StartInputAsync(true, token);
+    private async Task StartInputAsync(bool automatic, CancellationToken token)
     {
         if (!CanStart) { Status = "Select a microphone and installed recognizer, and enable microphone access first. Wait if another recording is stopping."; return; }
         var previousIdle = idle?.Task ?? Task.CompletedTask;
         var wasSpeaking = Stage == VoiceStage.Speaking;
         var recordingCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         recordingIdle = recordingCompletion;
+        automaticCapture = automatic; RefreshCommands();
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         release = finish;
         CancellationTokenSource? request = null;
@@ -164,7 +172,8 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
             if (finish.Task.IsCompleted)
             { Status = "Released before microphone capture began. No recording was started."; return; }
             if (disposed || !AllowMicrophone || SelectedMicrophone is null || SelectedRecognizer is null) return;
-            var input = new VoiceInput(SelectedMicrophone.Id, SelectedRecognizer.Id, AllowMicrophone);
+            var input = new VoiceInput(SelectedMicrophone.Id, SelectedRecognizer.Id, AllowMicrophone,
+                automatic ? VoiceCaptureMode.AutomaticEndpoint : VoiceCaptureMode.PushToTalk);
             input.Validate();
             request = Begin(VoiceStage.Starting, token);
             ownsOperation = true; interruptingPlayback = false; RefreshCommands();
@@ -172,15 +181,32 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
             Partial = "";
             Status = "Opening the selected microphone. Release or Finish ends capture; Stop discards it.";
             var captureEnded = false;
+            var calibrationEnded = false;
+            var endpointReason = VoiceEndpointReason.None;
+            AudioProcessingNotice = automatic ? "Requesting Windows communications capture. No unprocessed fallback is used if initialization fails." : "Manual push-to-talk capture. No automatic endpoint or communications processing was requested.";
             var progress = new Progress<VoiceUpdate>(update =>
             {
                 if (disposed || generation != currentGeneration || request.IsCancellationRequested || Stage == VoiceStage.Idle) return;
+                if (update.Stage is not (VoiceStage.Calibrating or VoiceStage.Capturing or VoiceStage.Recognizing)) return;
+                if (update.PartialText is null || update.PartialText.Length > 16000 || !Enum.IsDefined(update.Processing) || !Enum.IsDefined(update.Endpoint)) { Cancel(); return; }
                 if (update.Stage == VoiceStage.Recognizing) captureEnded = true;
-                Stage = captureEnded ? VoiceStage.Recognizing : update.Stage;
+                if (update.Stage == VoiceStage.Capturing) calibrationEnded = true;
+                if (update.Endpoint != VoiceEndpointReason.None && Enum.IsDefined(update.Endpoint)) endpointReason = update.Endpoint;
+                Stage = captureEnded ? VoiceStage.Recognizing : calibrationEnded && update.Stage == VoiceStage.Calibrating ? VoiceStage.Capturing : update.Stage;
                 Partial = update.PartialText;
-                Status = Stage == VoiceStage.Capturing
-                    ? "Recording and recognizing the selected microphone (maximum 30 seconds). Live text is provisional. Release or Finish to finalize."
-                    : "Microphone capture ended. Finalizing recognition; provisional text is not sent.";
+                if (automatic && update.Processing != VoiceProcessing.Unspecified) AudioProcessingNotice = update.Processing switch
+                {
+                    VoiceProcessing.AecReferenceAvailable => "Last automatic capture: Windows communications processing was requested; that endpoint exposes an AEC reference control. Noise/echo suppression and acoustic quality are not verified. Playback is stopped before capture; this is not duplex barge-in.",
+                    VoiceProcessing.AecReferenceUnavailable => "Last automatic capture: Windows communications processing was requested; no AEC reference control is exposed by that endpoint. This does not prove that all echo/noise effects are absent or enabled. No acoustic quality claim or duplex barge-in.",
+                    _ => "Last automatic capture: Windows communications processing was requested. Actual noise/echo effect availability and acoustic quality are unverified; no unprocessed fallback or duplex barge-in is offered."
+                };
+                Status = Stage switch
+                {
+                    VoiceStage.Calibrating => "Microphone active: measuring the ambient level briefly. Speak after calibration; audio remains local and is not sent.",
+                    VoiceStage.Capturing when automatic => "Recording one utterance. A pause ends capture automatically; no-speech timeout is 8 seconds and the hard limit is 30 seconds. Finish can end sooner; Stop discards this turn.",
+                    VoiceStage.Capturing => "Recording and recognizing the selected microphone (maximum 30 seconds). Live text is provisional. Release or Finish to finalize.",
+                    _ => "Microphone capture ended. Finalizing recognition; provisional text is not sent."
+                };
             });
             var result = await service.TranscribeAsync(input, finish.Task, progress, request.Token);
             request.Token.ThrowIfCancellationRequested();
@@ -188,13 +214,17 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
             var combined = string.IsNullOrWhiteSpace(Transcript) ? result : Transcript + Environment.NewLine + result;
             if (combined.Length > 16000) throw new VoiceException(VoiceFailure.InputLimit);
             Transcript = combined;
-            Status = "Transcription ready. Review it, then add it to Message. Nothing has been sent to AI.";
+            Status = endpointReason == VoiceEndpointReason.Silence
+                ? "Transcription ready after the detected pause. The microphone is off. Review it, then add it to Message; nothing was sent to AI."
+                : "Transcription ready. Review it, then add it to Message. Nothing has been sent to AI.";
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             if (error is VoiceException { Failure: VoiceFailure.DeviceUnavailable }) { AllowMicrophone = false; SelectedMicrophone = null; }
             if (error is VoiceException { Failure: VoiceFailure.RecognitionUnavailable }) SelectedRecognizer = null;
-            Status = SafeStatus(error);
+            Status = automatic && error is VoiceException { Failure: VoiceFailure.InputLimit }
+                ? "Automatic utterance capture reached its time or input bound. This turn was discarded rather than accepting a clipped utterance. Shorten it and explicitly try again; nothing was sent."
+                : SafeStatus(error);
         }
         finally
         {
@@ -202,7 +232,7 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
             else if (wasSpeaking) await previousIdle;
             request?.Dispose();
             Partial = ""; release = null; interruptingPlayback = false;
-            recordingIdle = null; recordingCompletion.TrySetResult(); RefreshCommands();
+            recordingIdle = null; automaticCapture = false; recordingCompletion.TrySetResult(); RefreshCommands();
         }
     }
 
@@ -277,15 +307,16 @@ public sealed class VoiceViewModel : INotifyPropertyChanged, IDisposable
         VoiceException { Failure: VoiceFailure.DeviceUnavailable } => "The selected microphone is unavailable or disconnected. This turn was discarded. Refresh and explicitly select a device; no fallback microphone was opened.",
         VoiceException { Failure: VoiceFailure.RecognitionUnavailable } => "The selected desktop dictation recognizer is unavailable. Refresh and choose an installed language/engine. No language pack is installed automatically.",
         VoiceException { Failure: VoiceFailure.SpeechUnavailable } => "The selected desktop speech voice or playback endpoint is unavailable. Check Windows audio settings, then refresh voices.",
-        VoiceException { Failure: VoiceFailure.NoSpeech } => "No sufficiently clear speech was recognized. Check microphone/language, hold longer and try again.",
+        VoiceException { Failure: VoiceFailure.NoSpeech } => "No sufficiently clear speech was recognized. Check microphone/language, allow a brief quiet calibration in automatic mode, and explicitly try again.",
         VoiceException { Failure: VoiceFailure.InputLimit } => "The voice input or playback limit was exceeded. Keep transcripts within 16,000 characters and spoken replies within 4,000; speech rate must be a whole number from -5 to 5.",
         VoiceException { Failure: VoiceFailure.AudioOverrun } => "Speech recognition could not keep up with capture. The turn was discarded rather than dropping audio. Stop other heavy work and try a shorter turn.",
+        VoiceException { Failure: VoiceFailure.ProcessingUnavailable } => "Automatic capture could not initialize the requested Windows communications pipeline. No unprocessed fallback was opened. Check the endpoint/settings or explicitly choose manual push-to-talk.",
         VoiceException { Failure: VoiceFailure.Busy } => "Another voice operation is still stopping. Wait before trying again.",
         _ => "Voice could not complete. Check the selected devices and installed Windows desktop speech engines. No raw error details or audio were saved."
     };
     private void RefreshCommands()
     {
-        foreach (var name in new[] { nameof(IsIdle), nameof(IsBusy), nameof(ActivityLabel), nameof(CanStart), nameof(CanFinish), nameof(CanHold), nameof(CanSpeak) })
+        foreach (var name in new[] { nameof(IsIdle), nameof(IsBusy), nameof(ActivityLabel), nameof(CanStart), nameof(CanFinish), nameof(CanHold), nameof(CanSpeak), nameof(IsAutomaticCapture) })
             PropertyChanged?.Invoke(this, new(name));
     }
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

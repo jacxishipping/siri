@@ -34,8 +34,9 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
     public CommandPreview? Preview => preview;
     public string PreviewTitle => preview?.Title ?? "No approved action";
     public string PreviewDescription => preview?.Description ?? "Create a preview to see exact targets and changes. Previewing does not execute the action.";
-    public bool CanApprove => !busy && !disposed && preview is not null && SuggestionIsCurrent;
-    public bool CanPreview => !busy && !disposed && SuggestionIsCurrent && actionIndex is >= 0 and <= 8 && Allowed(RequiredCapability)
+    public bool CanCaptureRoutineAction => CanPreview && !HasImportedSuggestion && !HasTaskPlan;
+    public bool CanApprove => !busy && !disposed && preview is not null && SuggestionIsCurrent && TaskPlanInputsMatch;
+    public bool CanPreview => !busy && !disposed && SuggestionIsCurrent && TaskPlanInputsMatch && actionIndex is >= 0 and <= 8 && Allowed(RequiredCapability)
         && (RequiredCapability != CommandCapability.ScopedFiles || permissions.Snapshot.FileRoot is not null)
         && (actionIndex != 0 || application is not null) && (actionIndex is not (1 or 2) || audio is not null);
     public string FileRoot => permissions.Snapshot.FileRoot ?? "No folder selected. Relative paths will be restricted to the folder you choose.";
@@ -85,7 +86,7 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
 
     private void PermissionsChanged()
     {
-        DiscardImportedSuggestion(); Cancel(); ClearOutput();
+        StopTaskPlanForReason("Session Windows permissions or folder scope changed."); NotifyTaskPlan(); DiscardImportedSuggestion(); Cancel(); ClearOutput();
         if (!AllowApplications) { application = null; Changed(nameof(SelectedApplication)); Applications.Clear(); }
         if (!AllowAudio) { audio = null; Changed(nameof(SelectedAudio)); AudioOutputs.Clear(); }
         foreach (var name in new[] { nameof(AllowApplications), nameof(AllowAudio), nameof(AllowClipboard), nameof(AllowFiles), nameof(FileRoot), nameof(CanPreview) }) Changed(name);
@@ -125,7 +126,7 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
 
     public CommandRequest CaptureRoutineAction()
     {
-        if (!CanPreview || HasImportedSuggestion) throw new CommandException(CommandFailure.InvalidRequest);
+        if (!CanPreview || HasImportedSuggestion || HasTaskPlan) throw new CommandException(CommandFailure.InvalidRequest);
         var request = Request(); CommandRules.Validate(request); return request;
     }
 
@@ -142,9 +143,16 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
 
     public Task PrepareAsync(CancellationToken token) => RunAsync(async cancellation =>
     {
+        ValidateTaskPlanStep();
         var captured = revision;
+        var plan = taskPlan; var step = taskPlanStep;
         var next = await broker.PrepareAsync(Request(), cancellation);
         if (captured != revision || cancellation.IsCancellationRequested || disposed) { broker.Discard(next.Id); return; }
+        if (plan is not null)
+        {
+            try { if (!ReferenceEquals(taskPlan, plan) || step is null) throw new CommandException(CommandFailure.StateChanged); ValidateTaskPlanStep(); plan.BindPreview(step, next.Id); }
+            catch { broker.Discard(next.Id); throw; }
+        }
         preview = next; PreviewChanged();
         Status = "Preview ready. Nothing has executed. Review the exact action, then choose Review and run for a separate confirmation.";
     }, token, false);
@@ -156,8 +164,12 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
         var kind = preview.Kind; preview = null; PreviewChanged();
         return RunAsync(async cancellation =>
         {
+            ValidateTaskPlanStep();
             var captured = revision;
+            var plan = taskPlan; var step = taskPlanStep;
+            if (plan is not null) { if (step is null) throw new CommandException(CommandFailure.StateChanged); plan.BeginDispatch(step, id); NotifyTaskPlan(); }
             var result = await broker.ExecuteApprovedAsync(id, cancellation);
+            CompleteTaskPlanStep(plan, step, result);
             if (captured != revision || cancellation.IsCancellationRequested || disposed) return;
             Status = result.Status + ": " + result.Summary;
             Output = result.Text;
@@ -183,13 +195,14 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
         { if (!disposed) Status = executing ? "The action could not be verified. Inspect Windows before retrying; changes may already exist." : "Windows metadata could not be prepared. No action was executed."; }
         finally
         {
-            operation = null; runningKind = null; busy = false; BusyChanged(); idle.TrySetResult();
+            if (executing && taskPlan is not null && (cancellation.IsCancellationRequested || taskPlan.Phase == JXAssistant.Core.Routines.RoutinePhase.Executing)) StopTaskPlanForReason("An executing step was canceled or could not return a verified result.");
+            operation = null; runningKind = null; busy = false; BusyChanged(); NotifyTaskPlan(); idle.TrySetResult();
             if (cancellation.IsCancellationRequested && !disposed)
                 Status = executing ? "Stopped. Windows may already have changed; inspect the target before retrying." : "Canceled. No action was executed.";
         }
     }
 
-    private void Edit() { Cancel(); ClearOutput(); Changed(nameof(CanPreview)); }
+    private void Edit() { if (busy) StopTaskPlanForReason("Command inputs changed while metadata or execution was in progress."); Cancel(); ClearOutput(); Changed(nameof(CanPreview)); NotifyTaskPlan(); }
     private void DiscardPreview() { if (preview is not null) broker.Discard(preview.Id); preview = null; PreviewChanged(); }
     private void PreviewChanged() { Changed(nameof(Preview)); Changed(nameof(PreviewTitle)); Changed(nameof(PreviewDescription)); Changed(nameof(CanApprove)); }
     private void BusyChanged() { Changed(nameof(IsBusy)); Changed(nameof(IsIdle)); Changed(nameof(CanPreview)); Changed(nameof(CanApprove)); }
@@ -200,8 +213,8 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
         try { operation?.Cancel(); } catch (ObjectDisposedException) { }
         Status = busy ? "Stop requested. Windows may already have changed; wait for cleanup before retrying." : "Pending action canceled. Create a fresh preview to continue.";
     }
-    public void Dispose() { if (disposed) return; disposed = true; DiscardImportedSuggestion(); Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
+    public void Dispose() { if (disposed) return; disposed = true; taskPlanRegistration.Dispose(); taskPlan?.Dispose(); taskPlan = null; taskPlanStep = null; DiscardImportedSuggestion(); Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     { if (EqualityComparer<T>.Default.Equals(field, value)) return false; field = value; Changed(name); return true; }
-    private void Changed(string? name) => PropertyChanged?.Invoke(this, new(name));
+    private void Changed(string? name) { PropertyChanged?.Invoke(this, new(name)); if (name == nameof(CanPreview)) PropertyChanged?.Invoke(this, new(nameof(CanCaptureRoutineAction))); }
 }

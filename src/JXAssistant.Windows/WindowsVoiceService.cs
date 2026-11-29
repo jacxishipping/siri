@@ -120,14 +120,21 @@ public sealed class WindowsVoiceService : IVoiceService, IDisposable
         using var device = OpenSelectedMicrophone(enumerator, input.MicrophoneId);
         if (!IsCaptureAvailable(device))
             throw new VoiceException(VoiceFailure.DeviceUnavailable);
-        var recorder = new WasapiRecorderBuilder().WithDevice(device).WithSharedMode().WithEventSync()
-            .WithFormat(new WaveFormat(16000, 16, 1)).WithBufferLength(50).Build();
+        var automatic = input.Mode == VoiceCaptureMode.AutomaticEndpoint;
+        var endpoint = automatic ? new SpeechEndpointDetector(input.Endpoint) : null;
+        var recorderBuilder = new WasapiRecorderBuilder().WithDevice(device).WithSharedMode().WithEventSync()
+            .WithFormat(new WaveFormat(16000, 16, 1)).WithBufferLength(50);
+        if (automatic) recorderBuilder = recorderBuilder.WithCommunicationsMode();
+        var recorder = recorderBuilder.Build();
         using var recognitionCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         using var audio = new SapiPcmStream(recognitionCancellation.Token, maximumBytes: MaximumAudioBytes);
         var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var producerFailure = new TaskCompletionSource<VoiceException>(TaskCreationOptions.RunContinuationsAsynchronously);
         var recorderDisposed = false;
         var captureEnded = 0;
+        var calibrationReported = 0;
+        var reachedDeadline = false;
+        var endpointReached = new TaskCompletionSource<VoiceEndpointReason>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<string>? recognizing = null;
         recorder.DataAvailable += (buffer, _, _, _) =>
         {
@@ -135,6 +142,12 @@ public sealed class WindowsVoiceService : IVoiceService, IDisposable
             {
                 if ((buffer.Length & 1) != 0) throw new VoiceException(VoiceFailure.InputLimit);
                 var count = Math.Min(audio.RemainingBytes, buffer.Length);
+                if (endpoint is not null && count > 0)
+                {
+                    var reason = endpoint.AcceptPcm16(buffer[..count]);
+                    if (endpoint.IsCalibrated && Interlocked.Exchange(ref calibrationReported, 1) == 0) progress.Report(new(VoiceStage.Capturing));
+                    if (reason != VoiceEndpointReason.None) endpointReached.TrySetResult(reason);
+                }
                 if ((count > 0 && !audio.TryAppend(buffer[..count])) || audio.RemainingBytes == 0) recorder.StopRecording();
             }
             catch (VoiceException error)
@@ -147,13 +160,33 @@ public sealed class WindowsVoiceService : IVoiceService, IDisposable
         {
             token.ThrowIfCancellationRequested();
             if (release.IsCompleted) throw new VoiceException(VoiceFailure.NoSpeech);
-            var liveProgress = new CaptureProgress(update => progress.Report(update with
-            { Stage = Volatile.Read(ref captureEnded) == 0 ? VoiceStage.Capturing : VoiceStage.Recognizing }));
+            var liveProgress = new CaptureProgress(update =>
+            {
+                if (update.ConfirmedSpeech) endpoint?.ConfirmSpeech();
+                progress.Report(update with { Stage = Volatile.Read(ref captureEnded) != 0 ? VoiceStage.Recognizing
+                    : endpoint is { IsCalibrated: false } ? VoiceStage.Calibrating : VoiceStage.Capturing });
+            });
             recognizing = Task.Run(() => RecognizeAsync(recognizer, audio, liveProgress, recognitionCancellation.Token));
-            recorder.StartRecording();
-            progress.Report(new(VoiceStage.Capturing));
+            try { recorder.StartRecording(); }
+            catch (Exception error) when (automatic && error is not OutOfMemoryException and not OperationCanceledException and not VoiceException)
+            {
+                throw new VoiceException(error is UnauthorizedAccessException || error.HResult == unchecked((int)0x80070005)
+                    ? VoiceFailure.PermissionDenied : VoiceFailure.ProcessingUnavailable);
+            }
+            var processing = automatic ? VoiceProcessing.CommunicationsRequested : VoiceProcessing.Unspecified;
+            if (automatic)
+            {
+                try { processing = recorder.AcousticEchoCancellationControl is null ? VoiceProcessing.AecReferenceUnavailable : VoiceProcessing.AecReferenceAvailable; }
+                catch (Exception error) when (error is not OutOfMemoryException) { }
+            }
+            progress.Report(new(endpoint is { IsCalibrated: false } ? VoiceStage.Calibrating : VoiceStage.Capturing, Processing: processing));
             using var captureDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-            try { await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(30), captureDeadline.Token), stopped.Task, recognizing); }
+            try
+            {
+                var limit = Task.Delay(TimeSpan.FromMilliseconds(input.Endpoint?.MaximumMilliseconds ?? 30000), captureDeadline.Token);
+                var finished = await Task.WhenAny(release, limit, stopped.Task, recognizing, endpointReached.Task);
+                reachedDeadline = ReferenceEquals(finished, limit);
+            }
             finally { captureDeadline.Cancel(); recorder.StopRecording(); }
             var captureError = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
             token.ThrowIfCancellationRequested();
@@ -162,13 +195,18 @@ public sealed class WindowsVoiceService : IVoiceService, IDisposable
                 throw new VoiceException(VoiceFailure.DeviceUnavailable);
             await recorder.DisposeAsync();
             recorderDisposed = true;
+            if (endpoint is not null)
+            {
+                if (endpoint.Reason == VoiceEndpointReason.InitialSilence) throw new VoiceException(VoiceFailure.NoSpeech);
+                if (reachedDeadline || endpoint.Reason == VoiceEndpointReason.MaximumDuration) throw new VoiceException(VoiceFailure.InputLimit);
+            }
             if (recognizing.IsCompleted)
             {
                 await recognizing;
                 throw new VoiceException(VoiceFailure.RecognitionUnavailable);
             }
             Volatile.Write(ref captureEnded, 1);
-            progress.Report(new(VoiceStage.Recognizing));
+            progress.Report(new(VoiceStage.Recognizing, Endpoint: endpoint?.Reason ?? VoiceEndpointReason.None));
             audio.Complete();
             return await recognizing;
         }
@@ -219,7 +257,7 @@ public sealed class WindowsVoiceService : IVoiceService, IDisposable
                 { tooLong = true; completed.TrySetException(new VoiceException(VoiceFailure.InputLimit)); return; }
                 if (text.Length > 0) text.Append(' ');
                 text.Append(args.Result.Text);
-                progress.Report(new(VoiceStage.Recognizing, text.ToString()));
+                progress.Report(new(VoiceStage.Recognizing, text.ToString(), ConfirmedSpeech: true));
             }
         };
         recognizer.SpeechHypothesized += (_, args) =>

@@ -8,11 +8,16 @@ public sealed partial class ConversationViewModel
 {
     private bool offerCommandSuggestions;
     private bool suggestionsExpanded;
+    private bool draftOrderedTaskPlan;
+    private TaskPlanSuggestion? proposedTaskPlan;
+    public bool DraftOrderedTaskPlan { get => draftOrderedTaskPlan; set { if (Set(ref draftOrderedTaskPlan, value)) RevokeCommandSuggestions(true); } }
+    public bool HasTaskPlanSuggestion => proposedTaskPlan is not null;
+    public string TaskPlanSuggestionSummary => proposedTaskPlan is { } plan ? $"{plan.Plan.Name}: {plan.Plan.Steps.Length} strictly ordered step(s). Review the original request, typed inputs and dependencies in Windows commands. Nothing executed." : "";
     private long suggestionEpoch;
     private CancellationTokenSource? suggestionLifetime;
     public ObservableCollection<CommandSuggestion> Suggestions { get; } = [];
     public bool HasSuggestions => Suggestions.Count > 0;
-    public bool CanStop => IsSending || suggestionLifetime is not null;
+    public bool CanStop => IsSending || (IsBusy && requestCancellation is not null) || suggestionLifetime is not null;
     public bool SuggestionsExpanded { get => suggestionsExpanded; set => Set(ref suggestionsExpanded, value); }
     public bool OfferCommandSuggestions
     {
@@ -40,7 +45,7 @@ public sealed partial class ConversationViewModel
     {
         suggestionEpoch++;
         suggestionLifetime?.Cancel(); suggestionLifetime?.Dispose(); suggestionLifetime = null;
-        Suggestions.Clear(); Changed(nameof(HasSuggestions)); Changed(nameof(CanStop));
+        Suggestions.Clear(); proposedTaskPlan = null; Changed(nameof(HasTaskPlanSuggestion)); Changed(nameof(TaskPlanSuggestionSummary)); Changed(nameof(HasSuggestions)); Changed(nameof(CanStop));
         if (cancelRequest) requestCancellation?.Cancel();
     }
     private void PublishCommandSuggestions(IReadOnlyList<CommandDraft> drafts, string prompt, long version)
@@ -51,6 +56,22 @@ public sealed partial class ConversationViewModel
         foreach (var draft in drafts)
             Suggestions.Add(new(Guid.NewGuid(), CommandSuggestions.Describe(draft), draft, prompt, version, expires, suggestionLifetime.Token));
         Changed(nameof(HasSuggestions)); Changed(nameof(CanStop)); SuggestionsExpanded = true;
+    }
+    private void PublishTaskPlan(TaskPlanProposal plan, string prompt, long version)
+    {
+        suggestionLifetime = new(); suggestionLifetime.CancelAfter(TimeSpan.FromMinutes(5));
+        proposedTaskPlan = new(Guid.NewGuid(), plan, prompt, version, DateTimeOffset.UtcNow.AddMinutes(5), suggestionLifetime.Token);
+        Changed(nameof(HasTaskPlanSuggestion)); Changed(nameof(TaskPlanSuggestionSummary)); Changed(nameof(CanStop)); SuggestionsExpanded = true;
+    }
+    public TaskPlanSuggestion? TakeTaskPlanSuggestion()
+    {
+        var plan = proposedTaskPlan;
+        if (plan is null || disposed || busy) return null;
+        proposedTaskPlan = null; Changed(nameof(HasTaskPlanSuggestion)); Changed(nameof(TaskPlanSuggestionSummary));
+        if (!OfferCommandSuggestions || !DraftOrderedTaskPlan || plan.Revoked.IsCancellationRequested
+            || plan.PermissionVersion != commandPermissions.Snapshot.Version || plan.ExpiresUtc <= DateTimeOffset.UtcNow)
+        { Status = "The AI plan expired or its permissions changed. Request a fresh plan; nothing executed."; return null; }
+        return plan;
     }
     public CommandSuggestion? TakeCommandSuggestion(Guid id)
     {

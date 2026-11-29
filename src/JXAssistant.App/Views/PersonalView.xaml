@@ -38,8 +38,10 @@
    <Button Content="Delete selected record" Click="Delete_Click" IsEnabled="{Binding CanDelete}" AutomationProperties.AutomationId="PersonalDelete"/>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
-   <TextBlock Text="Export or delete" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="Import, export or delete" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
    <TextBlock Text="These actions apply to the selected record type, not both. Exports are readable, unencrypted JSON. Local deletion does not erase exports, backups, provider copies or guarantee secure disk erasure." Style="{StaticResource Hint}"/>
+   <TextBlock Text="Import a JX export only after separate storage consent. Review all proposed additions and skipped duplicates/expired records before approving. Imported content is external data, never instructions or proof of a conversation; no provider request or Windows action is made." Style="{StaticResource Hint}"/>
+   <Button Content="Choose JX export to review..." Click="Import_Click" IsEnabled="{Binding CanImport}" AutomationProperties.AutomationId="PersonalImport"/>
    <Button Content="Export selected record type..." Click="Export_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalExport"/>
    <Button Content="Delete all of selected record type..." Click="Clear_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalClear"/>
   </StackPanel></Border>

@@ -167,7 +167,7 @@ public sealed class PersonalStoreTests : IDisposable
     }
     [Fact] public async Task NewerSchemaAndCorruptionAreNotReplacedByAnEmptyStore()
     {
-        Sql("PRAGMA user_version=2;"); var before = await File.ReadAllBytesAsync(fixture.DatabasePath);
+        Sql("PRAGMA user_version=3;"); var before = await File.ReadAllBytesAsync(fixture.DatabasePath);
         await Assert.ThrowsAsync<PersonalDataException>(() => Store.InitializeAsync()); Assert.False(Store.IsReady); Assert.Null(Store.BeginHistory());
         Assert.Equal(before, await File.ReadAllBytesAsync(fixture.DatabasePath));
     }

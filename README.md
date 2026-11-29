@@ -2,7 +2,7 @@
 
 A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App SDK 2.7**. No Electron, Tauri, web shell, Python runtime, cloud requirement or simulated OS commands.
 
-**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control remain unavailable. Opt-in encrypted local history, user-authored memory notes and manually authored reminders are available. Running-app reminders and named, manually reviewed routines are real; standard-user Windows notification delivery, closed-app scheduling, automatic routine triggers and broader proactive features remain unfinished. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
+**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech with explicit one-utterance pause detection and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control remain unavailable. Opt-in encrypted local history, user-authored memory notes and manually authored reminders are available. Running-app reminders and named, manually reviewed routines are real; standard-user Windows notification delivery, closed-app scheduling, automatic routine triggers and broader proactive features remain unfinished. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
 
 ## What works
 
@@ -16,6 +16,7 @@ A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App
 - Content-free, bounded/rotated structured diagnostic logging.
 - Session-default-off Windows command permissions, exact expiring previews, separate approval, cancellation and native result readback.
 - Named ordered routines reusing that broker, live per-action review, verified-only advancement, cancellation and optional protected definitions/outcome history.
+- Opt-in protected personal notes/history with explicit local search and exact, one-use saved-context review before an AI request; no silent recall.
 - Real notification-area icon with Open/Exit; optional close-to-tray with a safe exit fallback.
 - Optional Ctrl+Alt+J activation, visible registration failures and single-instance activation.
 - Actual OS and audio-endpoint inventory. Enumeration does **not** grant microphone permission or record audio.
@@ -55,6 +56,12 @@ A supported model may return draft cards. **Review in Windows commands...** impo
 
 Only fixed, permission-scoped proposal schemas are offered to the provider. Local inventory, selected absolute scope paths, clipboard contents and native results are not automatically uploaded. There is no automatic tool loop. Drafts expire after five minutes; Stop, new chat requests, configuration/key changes and permission changes revoke their source. Edits require a fresh preview. Results remain in the Windows workspace and do not enter later AI context. See [proposal boundaries and evidence](docs/AI_COMMAND_PROPOSALS.md).
 
+### Ordered AI task plans (native handoff acceptance open)
+
+An additional session-default-off mode can propose one named plan containing one to eight supported Windows actions. Review the original request, typed steps and dependencies; each step still needs a fresh native preview and separate default-Cancel approval through the existing broker. Only Verified results permit the next explicit review. Idle focus loss pauses review; explicit resume restores no approval or deadline. There is no automatic execution, retry, rollback, routine transfer or result upload.
+
+The AI-plan increment passed 818 tests, including 57 plan-specific cases and two real, separately approved Windows file-backend effects. Native WinUI acceptance remains open: the final Dark probe paused before first approval and Light stopped at its foreground guard. This is not an autonomous agent or Windows 11 certification. See [ordered task plans and exact evidence](docs/AI_TASK_PLANS.md).
+
 ## Local screen capture and OCR
 
 Open **Screen tools**, enable session-only consent and explicitly check Windows availability. **Capture once...** requires a fresh Windows picker selection for one frozen frame; select an installed OCR language and explicitly **Read text locally**. Screen content is untrusted data, never instructions or action permission, and is not automatically sent to chat, spoken, saved or executed. Stop/navigation/hiding/revocation/expiry clear the context; there is no background monitor or capture fallback.
@@ -69,7 +76,13 @@ The isolated native helper and owned-window workflow are verified locally, inclu
 
 ## Opt-in memory and history
 
-Open **Memory & history** for separate, default-off local-history and personal-note consent. Completed text turns save only if history consent was already enabled when the request began and remains valid at commit. Notes are manually authored; neither saved notes nor history automatically enter AI prompts. Search, note editing, selected/all deletion, plaintext JSON export and 1-365-day retention controls are implemented. Disabling a data kind logically deletes its saved records; failures are explicitly reported and can leave on-disk settings/data intact. Export picker save acceptance, import, automatic recall, automatic routine triggers and broader proactive features remain open. Reminders are a separate opt-in workspace with their own limits and acceptance gates. See [MEMORY_AND_HISTORY.md](docs/MEMORY_AND_HISTORY.md).
+Open **Memory & history** for separate, default-off local-history and personal-note consent. Completed text turns save only if history consent was already enabled when the request began and remains valid at commit. Notes are explicitly authored or imported after review; neither saved notes nor history automatically enter AI prompts. Search, note editing, selected/all deletion, plaintext JSON export and 1-365-day retention controls are implemented. Disabling a data kind logically deletes its saved records; failures are explicitly reported and can leave on-disk settings/data intact. Conversation now offers separately enabled saved-context selection for one request: at most four current records/8,000 title/text characters, exact destination/model/JSON disclosure, default Cancel and expiring one-use approval. Ordinary Send cannot bypass this review. No Windows action tools or automatic spoken readback are enabled for that request; its augmented question/answer are excluded from later AI context. Separately opted-in history can still save the original question/answer, which may reveal saved information. User-copied ordinary drafts retain normal chat behavior. Export picker save acceptance, structured preferences, full account/downgrade recovery, further optional recall, automatic routine triggers and broader proactive features remain open. Reminders are a separate opt-in workspace with their own limits and acceptance gates. See [MEMORY_AND_HISTORY.md](docs/MEMORY_AND_HISTORY.md).
+
+### Reviewed JSON import and compatible migration
+
+Memory & history now offers explicit native selection of one version 1/2 JX export, complete read-only per-record review and separate default-Cancel approval. Import adds new protected records with Imported provenance, preserves original age/content, skips exact duplicates/expired entries, and never overwrites or evicts existing data. Storage permission remains separate. Compatible schema 1 payloads upgrade to schema 2; this is not a production rollback or account-recovery system.
+
+The full regression passes 898 tests, including 80 import cases and actual Windows DPAPI migration/import. Staged owned native checks verify review/Cancel, approved commit, persistent Unicode readback and duplicate refusal; Light review/Cancel also passes. Native export save/shutdown, pending import-picker shutdown, Windows 11/accessibility and release acceptance remain open. See [import boundaries and exact evidence](docs/PERSONAL_IMPORT.md).
 
 ## Opt-in reminders
 

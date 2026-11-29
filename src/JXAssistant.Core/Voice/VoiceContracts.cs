@@ -4,18 +4,22 @@ public sealed record VoiceChoice(string Id, string Name);
 public sealed record VoiceInventory(IReadOnlyList<VoiceChoice> Microphones, IReadOnlyList<VoiceChoice> Recognizers,
     IReadOnlyList<VoiceChoice> Voices, string Notice, bool DeviceNotificationsAvailable = false);
 public sealed record VoiceDeviceChange(string DeviceId, bool Available, long Sequence);
-public enum VoiceStage { Idle, Inspecting, Starting, Capturing, Recognizing, Speaking }
-public sealed record VoiceUpdate(VoiceStage Stage, string PartialText = "");
-public enum VoiceFailure { PermissionDenied, DeviceUnavailable, RecognitionUnavailable, SpeechUnavailable, NoSpeech, InputLimit, Busy, Failed, AudioOverrun }
+public enum VoiceStage { Idle, Inspecting, Starting, Capturing, Recognizing, Speaking, Calibrating }
+public sealed record VoiceUpdate(VoiceStage Stage, string PartialText = "", bool ConfirmedSpeech = false,
+    VoiceProcessing Processing = VoiceProcessing.Unspecified, VoiceEndpointReason Endpoint = VoiceEndpointReason.None);
+public enum VoiceFailure { PermissionDenied, DeviceUnavailable, RecognitionUnavailable, SpeechUnavailable, NoSpeech, InputLimit, Busy, Failed, AudioOverrun, ProcessingUnavailable }
 public sealed class VoiceException(VoiceFailure failure) : Exception("The voice operation did not complete.")
 {
     public VoiceFailure Failure { get; } = failure;
 }
-public sealed record VoiceInput(string MicrophoneId, string RecognizerId, bool MicrophoneConsent)
+public sealed record VoiceInput(string MicrophoneId, string RecognizerId, bool MicrophoneConsent,
+    VoiceCaptureMode Mode = VoiceCaptureMode.PushToTalk, VoiceEndpointOptions? Endpoint = null)
 {
     public void Validate()
     {
         if (!MicrophoneConsent) throw new VoiceException(VoiceFailure.PermissionDenied);
+        if (!Enum.IsDefined(Mode) || (Mode == VoiceCaptureMode.PushToTalk && Endpoint is not null)) throw new VoiceException(VoiceFailure.InputLimit);
+        if (Mode == VoiceCaptureMode.AutomaticEndpoint) (Endpoint ?? new()).Validate();
         if (string.IsNullOrWhiteSpace(MicrophoneId) || MicrophoneId.Length > 2048 || MicrophoneId.Any(char.IsControl))
             throw new VoiceException(VoiceFailure.DeviceUnavailable);
         if (string.IsNullOrWhiteSpace(RecognizerId) || RecognizerId.Length > 2048 || RecognizerId.Any(char.IsControl))

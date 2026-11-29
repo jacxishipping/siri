@@ -69,6 +69,7 @@ public partial class App : Application
             collection.AddSingleton<IChatProvider, HttpChatProvider>();
             collection.AddSingleton<IPersonalStore, SqlitePersonalStore>();
             collection.AddSingleton<IPersonalExporter, PersonalFileExporter>();
+            collection.AddSingleton<IPersonalImportReader, PersonalImportReader>();
             collection.AddSingleton<PersonalViewModel>();
             collection.AddSingleton<IReminderRepository, SqliteReminderRepository>();
             collection.AddSingleton<IReminderNotifications, WindowsReminderNotifications>();
