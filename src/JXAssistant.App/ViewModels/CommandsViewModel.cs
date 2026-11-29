@@ -123,6 +123,12 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
         Status = $"Found {Applications.Count} supported application targets and {AudioOutputs.Count} output devices for enabled capabilities. Choose targets explicitly; no action ran.";
     }, token, false);
 
+    public CommandRequest CaptureRoutineAction()
+    {
+        if (!CanPreview || HasImportedSuggestion) throw new CommandException(CommandFailure.InvalidRequest);
+        var request = Request(); CommandRules.Validate(request); return request;
+    }
+
     private CommandRequest Request() => actionIndex switch
     {
         0 when application is not null => new LaunchApplicationCommand(application.Id),

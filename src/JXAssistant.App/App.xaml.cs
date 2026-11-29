@@ -10,6 +10,8 @@ using JXAssistant.Core.Screen;
 using JXAssistant.Core.Automation;
 using JXAssistant.Core.Memory;
 using JXAssistant.Core.Reminders;
+using JXAssistant.Core.Routines;
+using JXAssistant.Infrastructure.Routines;
 using JXAssistant.Infrastructure.Reminders;
 using JXAssistant.App.Notifications;
 using JXAssistant.Infrastructure.Memory;
@@ -72,6 +74,9 @@ public partial class App : Application
             collection.AddSingleton<IReminderNotifications, WindowsReminderNotifications>();
             collection.AddSingleton<ReminderService>();
             collection.AddSingleton<ReminderViewModel>();
+            collection.AddSingleton<IRoutineStore, SqliteRoutineStore>();
+            collection.AddSingleton<RoutineRunner>();
+            collection.AddSingleton<RoutineViewModel>();
             collection.AddSingleton<ConversationViewModel>();
             collection.AddSingleton<IVoiceService, WindowsVoiceService>();
             collection.AddSingleton<VoiceViewModel>();
@@ -99,10 +104,11 @@ public partial class App : Application
             var personal = services.GetRequiredService<PersonalViewModel>();
             var reminders = services.GetRequiredService<ReminderViewModel>();
             var reminderService = services.GetRequiredService<ReminderService>();
+            var routines = services.GetRequiredService<RoutineViewModel>();
             var commandLog = services.GetRequiredService<ILogger<CommandBroker>>();
             services.GetRequiredService<CommandBroker>().Audit += audit => commandLog.LogInformation(new EventId(310),
                 "Native command phase {Kind} {Phase}.", audit.Kind, audit.Phase);
-            window = new MainWindow(model, conversation, voice, commands, screen, automation, personal, reminders, lifetime.Token);
+            window = new MainWindow(model, conversation, voice, commands, screen, automation, personal, reminders, routines, lifetime.Token);
             services.GetRequiredService<WindowsCommandBackend>().OwnerWindow = WinRT.Interop.WindowNative.GetWindowHandle(window);
             window.ExitRequested += () => _ = ShutdownAsync();
             reminderService.Changed += () => window.DispatcherQueue.TryEnqueue(() => { if (!exiting) reminders.RefreshStatus(); });
@@ -114,6 +120,7 @@ public partial class App : Application
             await model.InitializeAsync(startup.Token);
             await personal.InitializeAsync(startup.Token);
             await reminders.InitializeAsync(startup.Token);
+            await routines.InitializeAsync(startup.Token);
             reminderService.Start(lifetime.Token);
             if (options.ReminderActivation) window.ShowReminders();
             await conversation.InitializeAsync(startup.Token);
@@ -183,6 +190,7 @@ public partial class App : Application
                 await services.GetRequiredService<UiAutomationViewModel>().WhenIdle;
                 await services.GetRequiredService<PersonalViewModel>().WhenIdle;
                 await services.GetRequiredService<ReminderViewModel>().WhenIdle;
+                await services.GetRequiredService<RoutineViewModel>().WhenIdle;
                 services.GetRequiredService<ReminderService>().Stop();
                 await services.GetRequiredService<ReminderService>().WhenStopped;
                 if (model.StartupSucceeded && model.ActivePreferences.DiagnosticHistoryEnabled)

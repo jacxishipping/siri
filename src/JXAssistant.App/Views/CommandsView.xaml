@@ -59,7 +59,8 @@
       </StackPanel>
     </StackPanel>
     </ContentControl>
-    <Button Content="Create action preview" Click="Prepare_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandPrepare"/>
+    <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Create action preview" Click="Prepare_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandPrepare"/><Button Content="Add to routine draft" Click="AddRoutine_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandAddRoutine"/></StackPanel>
+    <TextBlock Text="Add to routine copies a manually composed typed action, not permission or approval. AI-origin drafts cannot be transferred into routines." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding PreviewTitle}" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
@@ -76,7 +77,7 @@
       <ListView ItemsSource="{Binding Files}" MaxHeight="250" SelectionMode="None" AutomationProperties.Name="Approved folder entries">
         <ListView.ItemTemplate><DataTemplate><StackPanel Padding="0,4"><TextBlock Text="{Binding Name}" TextWrapping="Wrap"/><TextBlock Text="{Binding ModifiedUtc}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel></DataTemplate></ListView.ItemTemplate>
       </ListView>
-      <TextBlock Text="Targets, previews and results stay in memory, not command history. Clear result or leave this workspace to remove displayed output. This is not secure erasure; other apps and Windows clipboard history are outside JX's control." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <TextBlock AutomationProperties.AutomationId="CommandRetentionNotice" Text="This command workspace does not save targets, previews or results. Adding an action to a routine is different: explicitly saving that definition can retain private targets or clipboard replacement text after separate consent and confirmation. Clear result or leave this workspace to remove displayed output. This is not secure erasure; other apps and Windows clipboard history are outside JX's control." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     </StackPanel>
   </StackPanel>
 </UserControl>

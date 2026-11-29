@@ -14,6 +14,7 @@ public sealed partial class CommandsView : UserControl
     private bool selectingFolder;
     private long visit;
     private ContentDialog? confirmation;
+    public event Action<JXAssistant.Core.Commands.CommandRequest>? RoutineActionRequested;
     public CommandsView() => InitializeComponent();
     public void Attach(CommandsViewModel viewModel, nint window, CancellationToken token)
     {
@@ -38,6 +39,12 @@ public sealed partial class CommandsView : UserControl
     { if (model is not null && active && !lifetime.IsCancellationRequested) await model.RefreshInventoryAsync(lifetime); }
     private async void Prepare_Click(object sender, RoutedEventArgs args)
     { if (model is not null && active && !lifetime.IsCancellationRequested && model.CanPreview) await model.PrepareAsync(lifetime); }
+    private void AddRoutine_Click(object sender, RoutedEventArgs args)
+    {
+        if (model is null || !active || lifetime.IsCancellationRequested || model.HasImportedSuggestion) return;
+        try { RoutineActionRequested?.Invoke(model.CaptureRoutineAction()); }
+        catch (JXAssistant.Core.Commands.CommandException) { model.Cancel(); }
+    }
     private void Clear_Click(object sender, RoutedEventArgs args) => model?.ClearOutput();
     private void ForgetFolder_Click(object sender, RoutedEventArgs args) => model?.SetFileRoot(null);
     private async void ChooseFolder_Click(object sender, RoutedEventArgs args)

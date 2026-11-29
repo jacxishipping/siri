@@ -1,6 +1,6 @@
 # Opt-in local memory and history
 
-This is a first persistent-intelligence increment, not completed reminders/routines or an autonomous personal-memory agent. History and user-authored notes are separate default-off local opt-ins. A later, separately consented running-app reminder increment is documented in REMINDERS.md; it does not implement routines, automatic recall or general proactive monitoring. The main shell remains WinUI 3. Nothing in this workspace automatically contacts a model, recalls saved content into prompts, authorizes commands or extracts facts from conversations/screens.
+This is a first persistent-intelligence increment, not completed reminders/routines or an autonomous personal-memory agent. History and user-authored notes are separate default-off local opt-ins. Later, separately consented running-app reminders are documented in REMINDERS.md and the manually approved routine engine in ROUTINES.md. Neither adds automatic recall or general proactive monitoring. The main shell remains WinUI 3. Nothing in this workspace automatically contacts a model, recalls saved content into prompts, authorizes commands or extracts facts from conversations/screens.
 
 ## Use the workspace
 
@@ -34,7 +34,7 @@ The export writer accepts a bounded absolute `.json` destination outside JX's pr
 
 A follow-up native export probe opened an actual owned Save dialog, but the test could not obtain a usable filename edit (`.artifacts/personal-ui/e4f80384de6940219bf283aa658224a9`). Only sanitized IDs/control types/pattern flags were recorded, not directory/file names or picker field contents. The subsequent application-lifetime-linked picker wait compiles in `.artifacts/publish-personal/b8fb304012434545a0b96356c19e35e3/app`; inspected PersonalView/MainWindow XBF and app PRI hashes are unchanged. An initial shutdown probe did not establish delivery of a close request while modal; its follow-up stopped earlier on owned-control focus. Therefore neither selection/save nor pending-picker shutdown is certified. A later ordinary app shutdown returned code zero in 443 ms, which is not that missing proof. No coordinates, keys, unowned-window access or save-success fallback was added.
 
-Remaining: native export-picker save and pending-picker shutdown paths; import/review and account/data-migration recovery; optional authorized automatic recall and extraction; standard-user reminder notification/activation and closed-app scheduling acceptance, actual routines and broader explicit proactive opt-ins; independent sensitive-data/security review; real Windows 11 hardware/accessibility/provider/audio acceptance; signed installation/update/rollback/uninstall. The full seven-stage objective remains active and unfinished.
+Remaining: native export-picker save and pending-picker shutdown paths; import/review and account/data-migration recovery; optional authorized automatic recall and extraction; standard-user reminder notification/activation and closed-app scheduling acceptance, automatic routine triggers and broader explicit proactive opt-ins; independent sensitive-data/security review; real Windows 11 hardware/accessibility/provider/audio acceptance; signed installation/update/rollback/uninstall. The full seven-stage objective remains active and unfinished.
 
 ## Reproduce without private data
 

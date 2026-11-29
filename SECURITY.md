@@ -62,6 +62,14 @@ Exact immutable save previews expire and invalidate on edits/navigation/review f
 
 Windows registration is lazy and separately consented, with a distinct readable-details disclosure because notifications can outlive JX retention and appear on lock screens. The backend refuses elevated processes and does not try an elevation/policy fallback. Exact current-consent checks precede Show; already dispatched OS effects cannot be undone reliably. Revocation/delete cleanup is best effort and cannot promise erasure of Windows/provider/backup copies. Activation payloads request navigation only. The current host verifies refusal, not successful standard-user notification registration/display/activation. Failed durable opt-out is persistently disclosed and must be retried before restart. Native dialogs now fail closed on reentrancy/show failure; this is not general WinUI crash or security certification. See docs/REMINDERS.md.
 
+## Implemented routine boundaries (limited acceptance)
+
+Named routines copy only manually composed typed requests and reuse the existing permission broker. Definitions are not authority, saved folder grants or approvals. AI-origin drafts are rejected by the transfer boundary, including after edits. Each live action requires a separate exact Cancel-default review; immutable run snapshots, reference-bound one-use approval, monotonic expiry and independent backend preconditions prevent stale/replayed approval from authorizing later work. Only verified outcomes advance; no silent retry/rollback, shell fallback, elevation, scheduling, microphone or account access was added.
+
+Separate default-off consent controls protected definition and outcome-history storage. Definitions can include private targets and clipboard replacement text; history excludes targets, previews and outputs. Purpose-bound bounded chunks, revision/timestamp checks and schema/capacity limits fail without plaintext fallback/reset. History consent generations invalidate old writers; disabling a category logically purges it, while failed durable privacy changes remain explicitly warned. Session drafts survive navigation until New draft/exit; leaving clears displayed output, not guaranteed memory erasure.
+
+Opted-in history commits dispatch intent before the broker call; uncertain crashes recover as Interrupted, never replayed. A pre-dispatch journal failure blocks execution; a later recording failure cannot undo a native effect and leaves a warning. Plaintext metadata/settings, same-user malware/admin access, rollback, copied databases and backups remain outside this boundary. Actual current-host native tests are not Windows 11, independent security or signed-release acceptance. See docs/ROUTINES.md and docs/ENHANCEMENT_PLAN.md.
+
 ## Future-phase invariants, not implemented capabilities
 
 - Untrusted document/web/screen/model data is not executable authority.

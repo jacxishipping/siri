@@ -2,7 +2,7 @@
 
 A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App SDK 2.7**. No Electron, Tauri, web shell, Python runtime, cloud requirement or simulated OS commands.
 
-**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control remain unavailable. Opt-in encrypted local history, user-authored memory notes and manually authored reminders are available. Running-app reminders are real; standard-user Windows notification delivery, closed-app scheduling, routines and broader proactive features remain unfinished. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
+**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control remain unavailable. Opt-in encrypted local history, user-authored memory notes and manually authored reminders are available. Running-app reminders and named, manually reviewed routines are real; standard-user Windows notification delivery, closed-app scheduling, automatic routine triggers and broader proactive features remain unfinished. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
 
 ## What works
 
@@ -15,6 +15,7 @@ A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App
 - Real versioned SQLite database, opt-in bounded lifecycle history, retention and confirmed clearing.
 - Content-free, bounded/rotated structured diagnostic logging.
 - Session-default-off Windows command permissions, exact expiring previews, separate approval, cancellation and native result readback.
+- Named ordered routines reusing that broker, live per-action review, verified-only advancement, cancellation and optional protected definitions/outcome history.
 - Real notification-area icon with Open/Exit; optional close-to-tray with a safe exit fallback.
 - Optional Ctrl+Alt+J activation, visible registration failures and single-instance activation.
 - Actual OS and audio-endpoint inventory. Enumeration does **not** grant microphone permission or record audio.
@@ -68,11 +69,17 @@ The isolated native helper and owned-window workflow are verified locally, inclu
 
 ## Opt-in memory and history
 
-Open **Memory & history** for separate, default-off local-history and personal-note consent. Completed text turns save only if history consent was already enabled when the request began and remains valid at commit. Notes are manually authored; neither saved notes nor history automatically enter AI prompts. Search, note editing, selected/all deletion, plaintext JSON export and 1-365-day retention controls are implemented. Disabling a data kind logically deletes its saved records; failures are explicitly reported and can leave on-disk settings/data intact. Export picker save acceptance, import, automatic recall, routines and broader proactive features remain open. Reminders are a separate opt-in workspace with their own limits and acceptance gates. See [MEMORY_AND_HISTORY.md](docs/MEMORY_AND_HISTORY.md).
+Open **Memory & history** for separate, default-off local-history and personal-note consent. Completed text turns save only if history consent was already enabled when the request began and remains valid at commit. Notes are manually authored; neither saved notes nor history automatically enter AI prompts. Search, note editing, selected/all deletion, plaintext JSON export and 1-365-day retention controls are implemented. Disabling a data kind logically deletes its saved records; failures are explicitly reported and can leave on-disk settings/data intact. Export picker save acceptance, import, automatic recall, automatic routine triggers and broader proactive features remain open. Reminders are a separate opt-in workspace with their own limits and acceptance gates. See [MEMORY_AND_HISTORY.md](docs/MEMORY_AND_HISTORY.md).
 
 ## Opt-in reminders
 
 Open **Reminders** for separately consented local once/daily/weekly schedules, exact native save previews, local search/edit/delete, 10-minute snooze, Dismiss, quiet hours, retention and disable-and-purge. Due attention updates while JX remains open, including in the tray; reminders never execute their text or contact AI. Scheduling while JX is closed/asleep is not implemented. Windows alerts and sharing readable details are independent default-off choices; this elevated Server host verifies honest native refusal, not successful standard-user notification delivery. See [REMINDERS.md](docs/REMINDERS.md) for precise behavior, accumulated owned-data evidence and remaining acceptance.
+
+## Named routines
+
+Open **Routines**, name a draft, then compose supported typed actions in **Windows commands > Add to routine draft**. Reorder/remove actions and optionally enable separate local-definition/history storage. **Start routine** executes nothing by itself: each action needs a fresh exact native preview and its own Cancel-default confirmation. Only a verified result unlocks the next action; dependent create-folder/copy workflows are supported. Stop does not roll back earlier changes or replay uncertain work. AI-origin drafts cannot be transferred into manual routines.
+
+Saved definitions and execution history are independent default-off opt-ins with current-user-protected payloads, deletion and bounded retention. Definitions can contain private paths or clipboard replacement text; outcome history excludes targets/outputs. No voice, schedule, startup, background or AI trigger runs a routine. See [ROUTINES.md](docs/ROUTINES.md) for limits/evidence and [the full eight-feature plan](docs/ENHANCEMENT_PLAN.md) for unfinished enhancements.
 
 ## Build and run
 
@@ -107,6 +114,8 @@ The executable and **all adjacent self-contained deployment files** are under:
 
 Do not copy the exe alone. This folder is an unsigned development artifact, not an installer or clean-machine release. See [packaging](installer/README.md).
 
+For a coherent unsigned artifact, run `scripts/Publish.ps1 -Configuration Release -OutputDirectory <new-or-empty-absolute-folder>`. It performs locked same-project/platform restore and an actual publish build, checks native resources/helper files and matching assembly hashes. Do not substitute `--no-build` after a solution build with different dependency platform mappings; stale dependencies can produce an app that builds yet cannot initialize. Publishing is not signing, installation/update/rollback or runtime acceptance.
+
 ## Local data and privacy
 
 Default: `%LOCALAPPDATA%\JXAssistant`.
@@ -119,6 +128,7 @@ Default: `%LOCALAPPDATA%\JXAssistant`.
 | `jxassistant.db` | Schema and optional start/stop/settings-save event types, at most 1,000 retained events |
 | `personal.db` | Separate opt-in history/notes; content protected by current-user DPAPI, metadata/settings unencrypted; 200 turns, 200 notes, shared 16 MiB protected-content cap |
 | `reminders.db` | Separate opt-in schedules; current-user DPAPI payloads, unencrypted timing/count/privacy metadata; 200 records / 8 MiB protected-content cap |
+| `routines.db` | Separate default-off definitions/outcome history; current-user DPAPI payloads, unencrypted ID/revision/time/privacy metadata; 100 definitions / 200 history records / 16 MiB protected content |
 | `logs/jx-*.jsonl` | Fixed event names/IDs and exception type/HResult, at most seven rotated files |
 
 Diagnostic history is **off by default**. Disabling it stops new lifecycle records, but existing records remain until cleared or expired. Clear requires confirmation. Logical SQLite deletion is not a secure-erasure guarantee. Logs remain separate for operational errors and contain no prompt/audio/screenshot/key/exception-message content. Ordinary configuration and diagnostic SQLite are not encrypted. API-key files and the separate opted-in personal-content payloads receive current-user DPAPI protection; metadata and privacy settings do not. This is not a boundary against same-user malware or administrators. Opted-in completed text turns may be saved in protected local history; JX cannot guarantee memory/pagefile secure erasure or control provider retention. Runtime network requests occur only on explicit consented Send. See [SECURITY.md](SECURITY.md).

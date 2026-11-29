@@ -48,3 +48,7 @@ The broader phase still needs real-provider proposal acceptance, broader app/win
 - https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
 - https://learn.microsoft.com/windows/apps/develop/files/pickers-cpp-win32
 - https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-createwindowstationw
+
+## Explicit manual routine transfer
+
+The native command workspace now offers Add to routine draft for a manually composed, validated typed request. It never transfers permission, native state or approval; AI-origin drafts (including edited ones) are rejected. This workspace still does not save command targets/results by itself. Separately opting into and confirming a saved routine can retain private targets or clipboard replacement text in protected routines.db; command/routine outputs and exact previews are not saved as outcome history. The UI discloses this separate retention boundary. Every executed routine action returns through the existing live permission broker, independent exact preview, one-use approval and native result verification. See ROUTINES.md for scoped evidence and limitations; automatic routine triggers and the broader full-phase gates remain unfinished.
