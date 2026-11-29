@@ -2,7 +2,7 @@
 
 A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App SDK 2.7**. No Electron, Tauri, web shell, Python runtime, cloud requirement or simulated OS commands.
 
-**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, AI-executed actions, autonomous desktop control and personal memory remain unavailable. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
+**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control and personal memory remain unavailable. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
 
 ## What works
 
@@ -26,7 +26,7 @@ Open **Conversation**, choose the implemented API protocol, enter your provider'
 
 Explicitly allow sending to the endpoint, then **Save configuration**. Saving is local only. **Send** or Ctrl+Enter submits the current prompt and bounded completed context to the saved provider; provider charges/retention policies may apply. Stop cancels without claiming to undo remote processing or charges. No credentials or paid-provider approval were provided during automated development tests, which use a clearly labeled deterministic loopback fixture rather than a real model.
 
-Messages remain in the current session only. New conversation clears that context; changing the provider endpoint/protocol/model also clears it. Incomplete, filtered, refused and action-proposal turns are not reused as successful context. No model-proposed Windows action is executed.
+Messages remain in the current session only. New conversation clears that context; changing the provider endpoint/protocol/model also clears it. Incomplete, filtered, refused and action-proposal turns are not reused as successful context. Chat cannot execute actions. Optional AI-origin drafts require separate review and human approval in Windows commands.
 
 ## Optional Windows desktop speech
 
@@ -45,6 +45,20 @@ Choose an action and exact target, then **Create action preview**. Previewing re
 Supported requests: discovered application launch with no arbitrary arguments, selected-output volume/mute, bounded plain-text clipboard read/write, and selected-folder list/create/copy/move of regular files. Copy is limited to 128 MiB, no overwrite; traversal/reparse/hard-link content escapes are rejected. Clipboard text is limited to 16,384 UTF-16 characters and is imported only after approval. Results stay in session memory, not command history. Windows clipboard history/cloud sync, shell recent-folder history and other applications are outside JX's control.
 
 Chat cannot execute these actions. No PowerShell, recursive/deletion operation, arbitrary program arguments, window-management automation or elevation fallback is exposed. Packaged activation and actual audio changes still need independent acceptance; see [command architecture and evidence](docs/WINDOWS_COMMANDS.md).
+
+### Optional AI action drafts
+
+First grant only the needed capabilities in **Windows commands**; file actions also require a selected local folder. In **Conversation > Windows action suggestions**, enable **Offer action drafts for this session**, then explicitly Send a request. This extra consent starts off on every launch and is not saved.
+
+A supported model may return draft cards. **Review in Windows commands...** imports inputs only, not an approval or an executable preview. Compare the original request with the proposed inputs, select any unresolved installed application or audio output, create an exact native preview, and separately approve it. Audio targets always require local selection; application names resolve automatically only to a unique exact discovered display name.
+
+Only fixed, permission-scoped proposal schemas are offered to the provider. Local inventory, selected absolute scope paths, clipboard contents and native results are not automatically uploaded. There is no automatic tool loop. Drafts expire after five minutes; Stop, new chat requests, configuration/key changes and permission changes revoke their source. Edits require a fresh preview. Results remain in the Windows workspace and do not enter later AI context. See [proposal boundaries and evidence](docs/AI_COMMAND_PROPOSALS.md).
+
+## Local screen capture and OCR
+
+Open **Screen tools**, enable session-only consent and explicitly check Windows availability. **Capture once...** requires a fresh Windows picker selection for one frozen frame; select an installed OCR language and explicitly **Read text locally**. Screen content is untrusted data, never instructions or action permission, and is not automatically sent to chat, spoken, saved or executed. Stop/navigation/hiding/revocation/expiry clear the context; there is no background monitor or capture fallback.
+
+Actual own-window native capture and Windows OCR are verified on this Server host. The native UI's default-off consent controls are verified, but interactive picker approval, product preview/OCR and Windows 11 hardware acceptance remain unverified. This is not complete screen understanding or a desktop agent. See [workflow, limits and precise evidence](docs/SCREEN_TOOLS.md).
 
 ## Build and run
 

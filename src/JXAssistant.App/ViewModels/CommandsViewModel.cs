@@ -5,7 +5,7 @@ using JXAssistant.Core.Commands;
 
 namespace JXAssistant.App.ViewModels;
 
-public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
+public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly CommandPermissions permissions;
     private readonly CommandBroker broker;
@@ -34,8 +34,8 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
     public CommandPreview? Preview => preview;
     public string PreviewTitle => preview?.Title ?? "No approved action";
     public string PreviewDescription => preview?.Description ?? "Create a preview to see exact targets and changes. Previewing does not execute the action.";
-    public bool CanApprove => !busy && !disposed && preview is not null;
-    public bool CanPreview => !busy && !disposed && actionIndex is >= 0 and <= 8 && Allowed(RequiredCapability)
+    public bool CanApprove => !busy && !disposed && preview is not null && SuggestionIsCurrent;
+    public bool CanPreview => !busy && !disposed && SuggestionIsCurrent && actionIndex is >= 0 and <= 8 && Allowed(RequiredCapability)
         && (RequiredCapability != CommandCapability.ScopedFiles || permissions.Snapshot.FileRoot is not null)
         && (actionIndex != 0 || application is not null) && (actionIndex is not (1 or 2) || audio is not null);
     public string FileRoot => permissions.Snapshot.FileRoot ?? "No folder selected. Relative paths will be restricted to the folder you choose.";
@@ -85,7 +85,7 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
 
     private void PermissionsChanged()
     {
-        Cancel(); ClearOutput();
+        DiscardImportedSuggestion(); Cancel(); ClearOutput();
         if (!AllowApplications) { application = null; Changed(nameof(SelectedApplication)); Applications.Clear(); }
         if (!AllowAudio) { audio = null; Changed(nameof(SelectedAudio)); AudioOutputs.Clear(); }
         foreach (var name in new[] { nameof(AllowApplications), nameof(AllowAudio), nameof(AllowClipboard), nameof(AllowFiles), nameof(FileRoot), nameof(CanPreview) }) Changed(name);
@@ -145,8 +145,9 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
 
     public Task ExecuteApprovedAsync(Guid id, CancellationToken token)
     {
+        if (!SuggestionIsCurrent) { DiscardImportedSuggestion(); Status = CommandRules.Explain(CommandFailure.ExpiredApproval); return Task.CompletedTask; }
         if (preview?.Id != id || !CanApprove) { Status = CommandRules.Explain(CommandFailure.ExpiredApproval); return Task.CompletedTask; }
-        preview = null; PreviewChanged();
+        var kind = preview.Kind; preview = null; PreviewChanged();
         return RunAsync(async cancellation =>
         {
             var captured = revision;
@@ -156,17 +157,18 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
             Output = result.Text;
             Files.Clear();
             if (result.Files is not null) foreach (var item in result.Files) Files.Add(item);
-        }, token, true);
+        }, token, true, kind);
     }
 
-    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token, bool executing)
+    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token, bool executing, CommandKind? kind = null)
     {
         if (busy || disposed) return;
+        if (!SuggestionIsCurrent) { DiscardImportedSuggestion(); return; }
         ClearOutput();
         if (!executing) DiscardPreview();
         busy = true; idle = new(TaskCreationOptions.RunContinuationsAsynchronously); BusyChanged();
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-        cancellation.CancelAfter(TimeSpan.FromSeconds(60)); operation = cancellation;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, importedSuggestion?.Revoked ?? CancellationToken.None);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(60)); operation = cancellation; runningKind = kind;
         Status = executing ? "Running the approved action. Stop cannot undo changes already dispatched." : "Preparing Windows metadata. No action has executed.";
         try { cancellation.Token.ThrowIfCancellationRequested(); await action(cancellation.Token); }
         catch (CommandException error) { if (!disposed) Status = CommandRules.Explain(error.Failure); }
@@ -175,7 +177,7 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
         { if (!disposed) Status = executing ? "The action could not be verified. Inspect Windows before retrying; changes may already exist." : "Windows metadata could not be prepared. No action was executed."; }
         finally
         {
-            operation = null; busy = false; BusyChanged(); idle.TrySetResult();
+            operation = null; runningKind = null; busy = false; BusyChanged(); idle.TrySetResult();
             if (cancellation.IsCancellationRequested && !disposed)
                 Status = executing ? "Stopped. Windows may already have changed; inspect the target before retrying." : "Canceled. No action was executed.";
         }
@@ -192,7 +194,7 @@ public sealed class CommandsViewModel : INotifyPropertyChanged, IDisposable
         try { operation?.Cancel(); } catch (ObjectDisposedException) { }
         Status = busy ? "Stop requested. Windows may already have changed; wait for cleanup before retrying." : "Pending action canceled. Create a fresh preview to continue.";
     }
-    public void Dispose() { if (disposed) return; disposed = true; Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
+    public void Dispose() { if (disposed) return; disposed = true; DiscardImportedSuggestion(); Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     { if (EqualityComparer<T>.Default.Equals(field, value)) return false; field = value; Changed(name); return true; }
     private void Changed(string? name) => PropertyChanged?.Invoke(this, new(name));

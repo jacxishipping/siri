@@ -6,9 +6,9 @@
   <StackPanel Spacing="16">
     <StackPanel Spacing="6">
       <TextBlock Text="Windows commands" Style="{ThemeResource TitleLargeTextBlockStyle}"/>
-      <TextBlock Text="Manual, permission-gated actions. Preview, approve, then check the result. Chat cannot execute these commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <TextBlock Text="Permission-gated actions, entered manually or imported as untrusted AI drafts. Preview, approve, then check the result. Chat cannot approve or execute these commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     </StackPanel>
-    <Expander Header="Permissions for this session" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+    <Expander Header="Permissions for this session" AutomationProperties.AutomationId="CommandPermissionsExpansion" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
       <StackPanel Spacing="12">
         <TextBlock Text="All permissions start off. Grant only what you need; each action still needs its own confirmation. Revoking permission cancels pending work, but cannot undo an action already dispatched." TextWrapping="Wrap"/>
         <Grid ColumnSpacing="20" RowSpacing="4">
@@ -29,6 +29,16 @@
         </StackPanel>
       </StackPanel>
     </Expander>
+    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Visibility="{Binding HasImportedSuggestion, Converter={StaticResource BoolVisibility}}">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Reviewing an AI-origin draft" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+        <TextBlock Text="{Binding SuggestionNotice}" TextWrapping="Wrap" AutomationProperties.AutomationId="CommandSuggestionNotice"/>
+        <TextBlock Text="Your original request (not an approval)" FontWeight="SemiBold"/>
+        <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled"><TextBlock Text="{Binding ImportedUserRequest}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandOriginalRequest"/></ScrollViewer>
+        <TextBlock Text="{Binding SuggestedApplication}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+        <Button Content="Discard AI draft and start manually" Click="DiscardSuggestion_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandDiscardSuggestion"/>
+      </StackPanel>
+    </Border>
     <ContentControl IsEnabled="{Binding IsIdle}" HorizontalContentAlignment="Stretch">
     <StackPanel Spacing="12">
       <ComboBox Header="Action" SelectedIndex="{Binding ActionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="CommandAction">

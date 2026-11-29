@@ -80,7 +80,7 @@ internal sealed class AnthropicResponseDecoder : StructuredChatDecoder
                     var input = part.GetProperty("input");
                     if (input.ValueKind != JsonValueKind.Object) throw new AiException(AiFailure.InvalidResponse);
                     if (input.EnumerateObject().Any()) block.Seed = input.GetRawText();
-                    if (block.Id.Length > 128 || block.Name.Length > 64 || block.Seed.Length > 16384) throw new AiException(AiFailure.ResponseLimit);
+                    if (block.Id.Length > 128 || block.Name.Length > 64 || block.Seed.Length > CommandSuggestions.MaximumArgumentCharacters) throw new AiException(AiFailure.ResponseLimit);
                 }
                 break;
             }
@@ -98,7 +98,7 @@ internal sealed class AnthropicResponseDecoder : StructuredChatDecoder
                 {
                     var fragment = delta.GetProperty("partial_json").GetString() ?? throw new AiException(AiFailure.InvalidResponse);
                     if (block.Seed.Length > 0) throw new AiException(AiFailure.InvalidResponse);
-                    if (block.Arguments.Length + fragment.Length > 16384) throw new AiException(AiFailure.ResponseLimit);
+                    if (block.Arguments.Length + fragment.Length > CommandSuggestions.MaximumArgumentCharacters) throw new AiException(AiFailure.ResponseLimit);
                     block.Arguments.Append(fragment);
                 }
                 else if (block.Type is "thinking" or "redacted_thinking" && deltaType is "thinking_delta" or "signature_delta") { }

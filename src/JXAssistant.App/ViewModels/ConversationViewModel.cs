@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using JXAssistant.Core.AI;
+using JXAssistant.Core.Commands;
 
 namespace JXAssistant.App.ViewModels;
 
@@ -17,12 +18,22 @@ public sealed class ConversationEntry(string sender, string content, string stat
     public void SetState(string state) { State = state; PropertyChanged?.Invoke(this, new(nameof(State))); }
 }
 
-public sealed class ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider) : INotifyPropertyChanged, IDisposable
+public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<ConversationEntry> Messages { get; } = [];
     public AiConfiguration ActiveConfiguration { get; private set; } = new();
     private readonly ConversationContext context = new();
+    private readonly IAiConfigurationStore configurationStore;
+    private readonly ICredentialVault vault;
+    private readonly IChatProvider provider;
+    private readonly CommandPermissions commandPermissions;
+    public ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider, CommandPermissions? commandPermissions = null)
+    {
+        this.configurationStore = configurationStore; this.vault = vault; this.provider = provider;
+        this.commandPermissions = commandPermissions ?? new();
+        this.commandPermissions.Changed += CommandPermissionsChanged;
+    }
     private CancellationTokenSource? requestCancellation;
     private TaskCompletionSource idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool disposed;
@@ -101,6 +112,7 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
         if (!Begin()) return;
         try
         {
+            RevokeCommandSuggestions(true);
             var configuration = EditedConfiguration();
             configuration.Validate(configuration.Enabled);
             var changed = configuration.CredentialScope != ActiveConfiguration.CredentialScope || configuration.Model != ActiveConfiguration.Model;
@@ -123,6 +135,7 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
         if (!Begin()) return;
         try
         {
+            RevokeCommandSuggestions(true);
             await vault.DeleteAsync(ActiveConfiguration.CredentialScope, cancellationToken);
             await RefreshKeyStatusAsync(cancellationToken);
             Status = "The saved key for the saved endpoint was removed. Other endpoint credentials were not changed. No network request was made.";
@@ -144,7 +157,11 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
             if (!MatchesSavedConfiguration())
             { Status = "Provider configuration has unsaved changes. Review endpoint consent and save before sending; nothing was sent."; return; }
             ActiveConfiguration.Validate(true);
-            var messages = context.Build(prompt, ActiveConfiguration.MaxContextCharacters);
+            RevokeCommandSuggestions();
+            var permission = commandPermissions.Snapshot;
+            var capabilities = OfferCommandSuggestions ? AvailableProposalCapabilities : CommandCapability.None;
+            var epoch = suggestionEpoch;
+            var messages = context.Build(prompt, ActiveConfiguration.MaxContextCharacters, capabilities);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             requestCancellation = cancellation;
             IsSending = true;
@@ -155,8 +172,8 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
             Status = "Receiving from the saved provider. Stop cancels the request; it cannot undo provider processing or charges.";
             var lastFlush = Stopwatch.GetTimestamp();
             string? finish = null;
-            var toolBlocked = false;
-            await foreach (var update in provider.StreamAsync(new(ActiveConfiguration, messages), cancellation.Token))
+            var proposals = new List<ToolCallProposal>();
+            await foreach (var update in provider.StreamAsync(new(ActiveConfiguration, messages, capabilities), cancellation.Token))
             {
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (finish is not null) throw new AiException(AiFailure.InvalidResponse);
@@ -169,8 +186,8 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
                         { answer.Append(pending.ToString()); pending.Clear(); lastFlush = Stopwatch.GetTimestamp(); }
                         break;
                     case ToolProposalUpdate proposal:
-                        _ = proposal.Proposal.IsValidFor(new HashSet<string>(StringComparer.Ordinal));
-                        toolBlocked = true;
+                        if (proposals.Count >= CommandSuggestions.MaximumProposals) throw new AiException(AiFailure.ResponseLimit);
+                        proposals.Add(proposal.Proposal);
                         break;
                     case ChatCompleted completed: finish = completed.FinishReason; break;
                     default: throw new AiException(AiFailure.InvalidResponse);
@@ -178,10 +195,22 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
             }
             if (pending.Length > 0) { answer.Append(pending.ToString()); pending.Clear(); }
             if (finish is null) throw new AiException(AiFailure.TruncatedResponse);
-            if (toolBlocked || finish == "tool_calls")
+            if (proposals.Count > 0 || finish == "tool_calls")
             {
-                answer.SetState("Action blocked; nothing executed");
-                Status = AiException.MessageFor(AiFailure.ToolBlocked);
+                if (capabilities == CommandCapability.None)
+                {
+                    answer.SetState("Action blocked; nothing executed");
+                    Status = AiException.MessageFor(AiFailure.ToolBlocked);
+                }
+                else
+                {
+                    if (finish != "tool_calls" || epoch != suggestionEpoch || !OfferCommandSuggestions
+                        || permission.Version != commandPermissions.Snapshot.Version) throw new AiException(AiFailure.ToolBlocked);
+                    var drafts = CommandSuggestions.ParseBatch(proposals, capabilities);
+                    PublishCommandSuggestions(drafts, prompt, permission.Version);
+                    answer.SetState("Proposal only; nothing executed");
+                    Status = "Windows action drafts are ready for separate review. Nothing executed. Action results and local Windows data are not sent to the provider.";
+                }
             }
             else if (finish == "length")
             {
@@ -228,7 +257,8 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
 
     public void Cancel()
     {
-        if (requestCancellation is null) return;
+        RevokeCommandSuggestions();
+        if (requestCancellation is null) { Status = "Pending AI action drafts revoked. Nothing was executed by chat."; return; }
         requestCancellation.Cancel();
         Status = "Stopping the request. Partial output will be marked incomplete.";
     }
@@ -236,7 +266,7 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
     public void ClearConversation()
     {
         if (busy || disposed) return;
-        context.Clear(); Messages.Clear(); Draft = "";
+        RevokeCommandSuggestions(); context.Clear(); Messages.Clear(); Draft = "";
         Status = "Conversation cleared from this session. No conversation file or database history was written; clearing does not erase data already received by a provider.";
     }
 
@@ -295,8 +325,12 @@ public sealed class ConversationViewModel(IAiConfigurationStore configurationSto
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
-        field = value; Changed(name); Changed(nameof(CanSend)); return true;
+        field = value;
+        if (name is nameof(ProtocolIndex) or nameof(BaseUrl) or nameof(Model) or nameof(AnthropicWorkspaceId) or nameof(Enabled)
+            or nameof(Streaming) or nameof(IncludeTemperature) or nameof(Temperature) or nameof(MaxOutputTokens)
+            or nameof(MaxContextCharacters) or nameof(TimeoutSeconds) or nameof(MaxRetries)) RevokeCommandSuggestions(true);
+        Changed(name); Changed(nameof(CanSend)); Changed(nameof(CanStop)); return true;
     }
     private void Changed(string? name) => PropertyChanged?.Invoke(this, new(name));
-    public void Dispose() { if (disposed) return; disposed = true; requestCancellation?.Cancel(); Changed(nameof(CanSend)); }
+    public void Dispose() { if (disposed) return; disposed = true; commandPermissions.Changed -= CommandPermissionsChanged; RevokeCommandSuggestions(true); Changed(nameof(CanSend)); }
 }

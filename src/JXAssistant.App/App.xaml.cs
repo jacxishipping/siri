@@ -6,6 +6,10 @@ using JXAssistant.Core;
 using JXAssistant.Core.AI;
 using JXAssistant.Core.Voice;
 using JXAssistant.Core.Commands;
+using JXAssistant.Core.Screen;
+using JXAssistant.Core.Automation;
+using JXAssistant.Windows.Automation;
+using JXAssistant.Windows.Screen;
 using JXAssistant.Windows.Commands;
 using JXAssistant.Infrastructure;
 using JXAssistant.Infrastructure.AI;
@@ -65,16 +69,25 @@ public partial class App : Application
             collection.AddSingleton<ICommandInventory>(provider => provider.GetRequiredService<WindowsCommandBackend>());
             collection.AddSingleton<CommandBroker>();
             collection.AddSingleton<CommandsViewModel>();
+            collection.AddSingleton(TimeProvider.System);
+            collection.AddSingleton<IScreenService, WindowsScreenService>();
+            collection.AddSingleton<ScreenViewModel>();
+            collection.AddSingleton<UiPermissions>();
+            collection.AddSingleton<IUiAutomationBackend, WindowsUiAutomation>();
+            collection.AddSingleton<UiPlanRunner>();
+            collection.AddSingleton<UiAutomationViewModel>();
             collection.AddSingleton<AssistantViewModel>();
             services = collection.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
             var model = services.GetRequiredService<AssistantViewModel>();
             var conversation = services.GetRequiredService<ConversationViewModel>();
             var voice = services.GetRequiredService<VoiceViewModel>();
             var commands = services.GetRequiredService<CommandsViewModel>();
+            var screen = services.GetRequiredService<ScreenViewModel>();
+            var automation = services.GetRequiredService<UiAutomationViewModel>();
             var commandLog = services.GetRequiredService<ILogger<CommandBroker>>();
             services.GetRequiredService<CommandBroker>().Audit += audit => commandLog.LogInformation(new EventId(310),
                 "Native command phase {Kind} {Phase}.", audit.Kind, audit.Phase);
-            window = new MainWindow(model, conversation, voice, commands, lifetime.Token);
+            window = new MainWindow(model, conversation, voice, commands, screen, automation, lifetime.Token);
             services.GetRequiredService<WindowsCommandBackend>().OwnerWindow = WinRT.Interop.WindowNative.GetWindowHandle(window);
             window.ExitRequested += () => _ = ShutdownAsync();
             instance.Listen(() => window.DispatcherQueue.TryEnqueue(window.ShowAssistant));
@@ -145,6 +158,8 @@ public partial class App : Application
                 await services.GetRequiredService<ConversationViewModel>().WhenIdle;
                 await services.GetRequiredService<VoiceViewModel>().WhenIdle;
                 await services.GetRequiredService<CommandsViewModel>().WhenIdle;
+                await services.GetRequiredService<ScreenViewModel>().WhenIdle;
+                await services.GetRequiredService<UiAutomationViewModel>().WhenIdle;
                 if (model.StartupSucceeded && model.ActivePreferences.DiagnosticHistoryEnabled)
                 {
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));

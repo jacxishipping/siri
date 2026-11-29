@@ -21,10 +21,33 @@
     <ProjectReference Include="../JXAssistant.Core/JXAssistant.Core.csproj" />
     <ProjectReference Include="../JXAssistant.Infrastructure/JXAssistant.Infrastructure.csproj" />
     <ProjectReference Include="../JXAssistant.Windows/JXAssistant.Windows.csproj" />
+    <ProjectReference Include="../JXAssistant.AutomationHost/JXAssistant.AutomationHost.csproj" ReferenceOutputAssembly="false" Private="false" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup><Content Update="Assets/JX.ico" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <Target Name="IncludeWinUiResourcesInPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(TargetDir)$(TargetName).pri')" Text="Build the native app's PRI/XAML resources before publishing; an executable-only artifact cannot start the WinUI views." />
+    <ItemGroup>
+      <_WinUiPublishFiles Include="$(TargetDir)$(TargetName).pri;$(TargetDir)**/*.xbf" Exclude="$(TargetDir)AutomationHost/**/*" />
+      <ResolvedFileToPublish Include="@(_WinUiPublishFiles)" CopyToPublishDirectory="PreserveNewest">
+        <RelativePath>%(_WinUiPublishFiles.RecursiveDir)%(_WinUiPublishFiles.Filename)%(_WinUiPublishFiles.Extension)</RelativePath>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyAutomationHost" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="../JXAssistant.AutomationHost/JXAssistant.AutomationHost.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=x64;RuntimeIdentifier=win-x64">
+      <Output TaskParameter="TargetOutputs" ItemName="_AutomationTarget" />
+    </MSBuild>
+    <PropertyGroup><_AutomationDirectory>@(_AutomationTarget->'%(RootDir)%(Directory)')</_AutomationDirectory></PropertyGroup>
+    <ItemGroup><_AutomationFiles Include="$(_AutomationDirectory)**/*" /></ItemGroup>
+    <Error Condition="'@(_AutomationFiles)' == ''" Text="The isolated desktop automation helper must be built and deployed with the app." />
+    <Copy SourceFiles="@(_AutomationFiles)" DestinationFiles="@(_AutomationFiles->'$(TargetDir)AutomationHost/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishAutomationHost" AfterTargets="Publish" DependsOnTargets="CopyAutomationHost" Condition="'$(PublishDir)' != ''">
+    <ItemGroup><_AutomationPublishFiles Include="$(TargetDir)AutomationHost/**/*" /></ItemGroup>
+    <Copy SourceFiles="@(_AutomationPublishFiles)" DestinationFiles="@(_AutomationPublishFiles->'$(PublishDir)AutomationHost/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

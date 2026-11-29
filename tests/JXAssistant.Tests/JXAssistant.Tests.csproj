@@ -6,8 +6,12 @@
     <Compile Include="../../src/JXAssistant.App/LaunchOptions.cs" Link="LaunchOptions.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/AssistantViewModel.cs" Link="AssistantViewModel.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/ConversationViewModel.cs" Link="ConversationViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/ConversationCommandSuggestions.cs" Link="ConversationCommandSuggestions.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/VoiceViewModel.cs" Link="VoiceViewModel.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/CommandsViewModel.cs" Link="CommandsViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/CommandSuggestionReview.cs" Link="CommandSuggestionReview.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/ScreenViewModel.cs" Link="ScreenViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/UiAutomationViewModel.cs" Link="UiAutomationViewModel.cs" />
     <Compile Include="../../src/JXAssistant.Windows/WindowsVoiceService.cs" Link="WindowsVoiceService.cs" />
     <Compile Include="../../src/JXAssistant.Windows/SapiPcmStream.cs" Link="SapiPcmStream.cs" />
     <Compile Include="../../src/JXAssistant.Windows/Commands/*.cs" Link="Commands/%(Filename)%(Extension)" />

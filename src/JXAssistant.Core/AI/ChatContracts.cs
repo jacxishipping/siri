@@ -1,10 +1,11 @@
 using System.Text.Json;
+using JXAssistant.Core.Commands;
 
 namespace JXAssistant.Core.AI;
 
 public enum ChatRole { System, User, Assistant }
 public sealed record ChatMessage(ChatRole Role, string Content);
-public sealed record ChatRequest(AiConfiguration Configuration, IReadOnlyList<ChatMessage> Messages);
+public sealed record ChatRequest(AiConfiguration Configuration, IReadOnlyList<ChatMessage> Messages, CommandCapability ProposalCapabilities = CommandCapability.None);
 public abstract record ChatUpdate;
 public sealed record TextDelta(string Text) : ChatUpdate;
 public sealed record ToolProposalUpdate(ToolCallProposal Proposal) : ChatUpdate;
@@ -39,7 +40,7 @@ public sealed class AiException(AiFailure failure) : Exception(MessageFor(failur
         AiFailure.TruncatedResponse => "The connection ended before the response completed. Any partial answer is incomplete.",
         AiFailure.ResponseLimit => "The response exceeded a safety limit and was stopped. Any partial answer is incomplete.",
         AiFailure.RedirectBlocked => "The endpoint requested a redirect. Redirects are blocked to protect credentials; configure the final trusted endpoint directly.",
-        AiFailure.ToolBlocked => "The model proposed an action. Desktop actions are not enabled and nothing was executed.",
+        AiFailure.ToolBlocked => "The model proposed an unavailable or invalid action; nothing was executed. Review session permissions and request a supported action.",
         _ => "The AI request did not complete. No successful action is claimed."
     };
 }
@@ -50,7 +51,7 @@ public sealed record ToolCallProposal(string Id, string Name, string Arguments)
     {
         if (string.IsNullOrEmpty(Id) || Id.Length > 128 || Id.Any(char.IsControl)
             || string.IsNullOrEmpty(Name) || Name.Length > 64 || Name.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '_' and not '-' and not '.')
-            || Arguments.Length > 16384 || !availableTools.Contains(Name)) return false;
+            || Arguments is null || Arguments.Length > CommandSuggestions.MaximumArgumentCharacters || !availableTools.Contains(Name)) return false;
         try
         {
             using var json = JsonDocument.Parse(Arguments, new JsonDocumentOptions { MaxDepth = 16 });

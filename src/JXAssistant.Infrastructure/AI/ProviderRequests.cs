@@ -48,7 +48,31 @@ internal static class ProviderRequests
             if (configuration.IncludeTemperature) body["temperature"] = configuration.Temperature;
             if (configuration.Protocol == AiProtocol.OpenAi) body["store"] = false;
         }
+        var tools = CommandSuggestions.Definitions(request.ProposalCapabilities);
+        if (tools.Count > 0)
+        {
+            if (configuration.Protocol == AiProtocol.Gemini)
+                body["tools"] = new[] { new { functionDeclarations = tools.Select(tool => new { name = tool.Name, description = tool.Description, parametersJsonSchema = tool.Parameters }).ToArray() } };
+            else if (configuration.Protocol == AiProtocol.Anthropic)
+                body["tools"] = tools.Select(tool => new { name = tool.Name, description = tool.Description, input_schema = tool.Parameters }).ToArray();
+            else
+            {
+                body["tools"] = tools.Select(tool => new Dictionary<string, object>
+                {
+                    ["type"] = "function",
+                    ["function"] = Function(tool, configuration.Protocol == AiProtocol.OpenAi)
+                }).ToArray();
+                if (configuration.Protocol == AiProtocol.OpenAi) body["parallel_tool_calls"] = false;
+            }
+        }
         return JsonSerializer.SerializeToUtf8Bytes(body);
+    }
+
+    private static Dictionary<string, object> Function(CommandToolDefinition tool, bool strict)
+    {
+        var function = new Dictionary<string, object> { ["name"] = tool.Name, ["description"] = tool.Description, ["parameters"] = tool.Parameters };
+        if (strict) function["strict"] = true;
+        return function;
     }
 
     public static void Authenticate(HttpRequestMessage message, AiConfiguration configuration, string? credential)

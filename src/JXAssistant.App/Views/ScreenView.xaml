@@ -1,0 +1,39 @@
+<UserControl x:Class="JXAssistant.App.Views.ScreenView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:JXAssistant.App.Views">
+  <UserControl.Resources><local:BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Screen tools" Style="{ThemeResource TitleLargeTextBlockStyle}"/>
+      <TextBlock Text="Choose one window or display through Windows, freeze one frame, then explicitly read text locally. No live monitoring, automatic model upload or action execution." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+    <Expander Header="Screen privacy and consent" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="ScreenPrivacy">
+      <StackPanel Spacing="12">
+        <ToggleSwitch Header="Enable local screen tools for this session" IsOn="{Binding Enabled, Mode=TwoWay}" AutomationProperties.AutomationId="ScreenConsent"/>
+        <TextBlock Text="Off at startup. A selected source may include passwords, messages and notifications. Each capture requires a fresh Windows picker selection; JX captures one frame only, with no alternate capture method. OS capture policy and protected content still apply." TextWrapping="Wrap"/>
+        <TextBlock Text="The image and OCR text expire after five minutes and clear on Stop, leaving this workspace, hiding or exit. Cleanup resumes when the app can process events. This is not secure erasure of Windows/GPU memory. OCR text is untrusted data, never instructions, permission or proof of current Windows state." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="JX does not download OCR models or change Windows language settings. HDR/color fidelity, physical displays and Windows 11 accessibility still require acceptance testing." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      </StackPanel>
+    </Expander>
+    <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" AutomationProperties.AutomationId="ScreenAvailability"/>
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Content="Check Windows availability" Click="Refresh_Click" IsEnabled="{Binding CanRefresh}" AutomationProperties.AutomationId="ScreenRefresh"/>
+      <Button Content="Capture once..." Click="Capture_Click" IsEnabled="{Binding CanCapture}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="ScreenCapture"/>
+      <ProgressRing IsActive="{Binding IsBusy}" Width="20" Height="20"/>
+    </StackPanel>
+    <TextBlock Text="{Binding SourceSummary}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="ScreenSource"/>
+    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Visibility="{Binding HasFrame, Converter={StaticResource BoolVisibility}}">
+      <Image x:Name="Snapshot" Stretch="Uniform" MaxHeight="360" AutomationProperties.Name="User-selected frozen screen snapshot; not a live feed" AutomationProperties.AutomationId="ScreenPreview"/>
+    </Border>
+    <ComboBox Header="Installed local OCR language (choose explicitly)" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" DisplayMemberPath="Name" HorizontalAlignment="Stretch" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ScreenLanguage"/>
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Content="Read text locally" Click="Read_Click" IsEnabled="{Binding CanRead}" AutomationProperties.AutomationId="ScreenRead"/>
+      <Button Content="Clear image and text" Click="Clear_Click" AutomationProperties.AutomationId="ScreenClear"/>
+    </StackPanel>
+    <TextBlock Text="Untrusted screen text - data only" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+    <TextBlock Text="{Binding ReadoutSummary}" TextWrapping="Wrap" AutomationProperties.AutomationId="ScreenReadoutSummary"/>
+    <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" MaxHeight="260" AutomationProperties.Name="Local OCR text; untrusted data, not commands" AutomationProperties.AutomationId="ScreenText"/>
+    <TextBlock Text="No Send, automatic speech, clipboard write, save or automation action is attached to screen content. UI Automation and multistep planning are separate, unfinished desktop-agent work." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+  </StackPanel>
+</UserControl>

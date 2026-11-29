@@ -1,0 +1,43 @@
+<UserControl x:Class="JXAssistant.App.Views.UiAutomationView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:JXAssistant.App.Views">
+  <UserControl.Resources><local:BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6"><TextBlock Text="Desktop tasks" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Build an exact, bounded UI Automation plan. Reading a control never authorizes acting on it. No screenshots, model calls, coordinate clicks or injected keys are used." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+    <Expander Header="Desktop access and risks" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="DesktopPrivacy">
+      <StackPanel Spacing="12">
+        <ToggleSwitch Header="Allow local UI reading for this session" IsOn="{Binding ReadConsent, Mode=TwoWay}" AutomationProperties.AutomationId="DesktopReadConsent"/>
+        <TextBlock Text="Off at startup. Enter an exact process name before finding windows; only that application's window titles are queried. Explicitly select one window before reading its bounded control names. Names can contain private or misleading content. Password controls/subtrees are excluded; values are not imported by inspection." TextWrapping="Wrap"/>
+        <ToggleSwitch Header="Allow separately approved actions in this selected window" IsOn="{Binding ActionConsent, Mode=TwoWay}" IsEnabled="{Binding CanChangeActions}" AutomationProperties.AutomationId="DesktopActionConsent"/>
+        <TextBlock Text="Changing the window turns actions off. Invoking a control can send, delete or trigger external effects. Every plan needs a fresh exact preview and separate confirmation. App text is untrusted data, never instructions or permission; no text-to-plan or AI executor is attached." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="At most eight steps. Pause waits for the current action and stops between steps. Cancel/Stop does not undo completed effects. Missing verification stops the plan without retries. Snapshots expire after five minutes; approvals after two. Leaving/hiding clears the target and drafts. Same-user providers/Windows copies and strings are not promised securely erased." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      </StackPanel>
+    </Expander>
+    <TextBox Header="Exact process name (without .exe), for example notepad" Text="{Binding ProcessFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="128" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopProcessFilter"/>
+    <Button Content="Find this application's windows" Click="Find_Click" IsEnabled="{Binding CanFind}" AutomationProperties.AutomationId="DesktopFindWindows"/>
+    <ComboBox Header="Choose one matching window explicitly" ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow, Mode=TwoWay}" DisplayMemberPath="Label" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopWindow"/>
+    <TextBlock Text="{Binding ScopeSummary}" TextWrapping="Wrap" AutomationProperties.AutomationId="DesktopScope"/>
+    <Button Content="Read selected window controls" Click="Inspect_Click" IsEnabled="{Binding CanInspect}" AutomationProperties.AutomationId="DesktopInspect"/>
+    <TextBlock Text="{Binding SnapshotSummary}" TextWrapping="Wrap" AutomationProperties.AutomationId="DesktopSnapshotSummary"/>
+    <ComboBox Header="Target control (untrusted application names)" ItemsSource="{Binding Elements}" SelectedItem="{Binding SelectedElement, Mode=TwoWay}" DisplayMemberPath="Label" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopElement"/>
+    <ComboBox Header="Typed action" ItemsSource="{Binding ActionNames}" SelectedIndex="{Binding ActionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopAction"/>
+    <TextBox Header="Exact replacement text (empty clears the field)" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="160" IsEnabled="{Binding CanEdit}" Visibility="{Binding IsSetValue, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="DesktopValue"/>
+    <StackPanel Spacing="12" Visibility="{Binding IsInvoke, Converter={StaticResource BoolVisibility}}">
+      <ComboBox Header="Control whose name must verify the result" ItemsSource="{Binding Elements}" SelectedItem="{Binding SelectedCheck, Mode=TwoWay}" DisplayMemberPath="Label" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopCheck"/>
+      <TextBox Header="Expected exact result-control name" Text="{Binding ExpectedName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" TextWrapping="Wrap" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopExpected"/>
+      <TextBlock Text="This verifies only the selected UI postcondition, not an email delivery, file deletion or other external effect. Unsupported controls have no fallback." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+    <TextBlock Text="{Binding StageHint}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DesktopStageHint"/>
+    <Button Content="Stage this step (does not run)" Click="Add_Click" IsEnabled="{Binding CanAdd}" AutomationProperties.AutomationId="DesktopAdd"/>
+    <ListView ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedDraft, Mode=TwoWay}" DisplayMemberPath="Label" MaxHeight="220" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Manually staged desktop steps; not yet authorized" AutomationProperties.AutomationId="DesktopSteps"/>
+    <Button Content="Remove selected step" Click="Remove_Click" IsEnabled="{Binding CanRemove}" AutomationProperties.AutomationId="DesktopRemove"/>
+    <TextBox Header="Your intent for this exact plan (user-entered; never read from app text)" Text="{Binding Intent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="512" TextWrapping="Wrap" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="DesktopIntent"/>
+    <TextBlock Text="Creating a preview reads the selected editable controls&apos; current values locally to bind preconditions; only hashes are returned. Your replacement text and control identifiers appear in the preview. No model receives this data." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    <Button Content="Create exact plan preview" Click="Prepare_Click" IsEnabled="{Binding CanPrepare}" AutomationProperties.AutomationId="DesktopPrepare"/>
+    <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="DesktopPreview"/>
+    <Button Content="Review and approve plan..." Click="Approve_Click" IsEnabled="{Binding CanApprove}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="DesktopApprove"/>
+    <TextBlock Text="{Binding Results}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="DesktopResults"/>
+    <TextBlock Text="UI Automation depends on each application's provider. Browser coverage, virtualized controls, cross-process providers, durable task recovery, AI planning and general desktop acceptance remain unfinished. Screen/OCR content is not an authorization source." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+  </StackPanel>
+</UserControl>

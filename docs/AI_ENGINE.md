@@ -10,7 +10,7 @@ The full roadmap remains in scope. Windows 11 hardware acceptance is not waived 
 - Store nonsecret configuration atomically in ai-settings.json. Protect credentials using current-user Windows DPAPI with an endpoint/provider-bound purpose. Never reuse credentials after an endpoint change; never log credentials, prompts, responses, server bodies or arbitrary exception messages.
 - Require HTTPS except literal loopback HTTP. Reject embedded credentials, query strings, fragments and redirects. Disable automatic redirects and cookies in production transport.
 - Bound configuration, context, response bytes, SSE lines/events, tool-call accumulation and transcript. Support streaming/nonstreaming, total deadlines, cancellation and bounded retries only for explicit transient HTTP rejections before any content. Never automatically replay a partial or ambiguous failed request.
-- Model output is untrusted plain text. Aggregate/validate tool proposals but never execute them in this increment. Native actions require the later permission engine and verified implementations.
+- Model output is untrusted plain text. Aggregate/validate complete tool-proposal turns but never execute them from chat. Optional session consent offers fixed permission-scoped draft schemas; a user imports a draft into the separate native permission/preview/confirmation workflow. No automatic provider continuation or native-result upload. See AI_COMMAND_PROPOSALS.md.
 - Conversations are session-only. Diagnostic SQLite is not conversational or personal memory. Persistent history remains separate opt-in work.
 
 ## Verification and remaining gates
@@ -27,7 +27,7 @@ Pin Anthropic Messages to the supported 2023-06-01 contract and legacy x-api-key
 
 Gemini uses x-goog-api-key in a header, never a query-string key. Only the fixed nonsecret alt=sse query is generated for streaming. System instructions, user/model roles, function proposals, safety blocks and terminal finish reasons are mapped explicitly. Thinking/signature content is not displayed or added to conversation context.
 
-Anthropic requires message_start/block lifecycle/message_delta/message_stop ordering. Gemini requires a terminal finish reason. Both fail closed on malformed, unsupported, truncated or oversized responses; neither receives executable tools. Provider pause/context-limit/refusal/filter outcomes must not become successful remembered turns.
+Anthropic requires message_start/block lifecycle/message_delta/message_stop ordering. Gemini requires a terminal finish reason. Both fail closed on malformed, unsupported, truncated or oversized responses; neither receives execution authority. Optional opted-in schemas create drafts for separate human review only. Provider pause/context-limit/refusal/filter outcomes must not become successful remembered turns.
 
 Protocol/loopback/native-UI tests prove adapter behavior only. Authorized external-provider acceptance remains pending without credentials/paid-call approval.
 

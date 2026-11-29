@@ -46,7 +46,7 @@ public sealed class HttpChatProvider(HttpClient client, ICredentialVault vault) 
     private static void ValidateMessages(ChatRequest request)
     {
         if (request.Messages is null || request.Messages.Count is < 1 or > 128) throw new ArgumentException("The conversation contains too many messages.");
-        long total = 0;
+        long total = CommandSuggestions.CharacterCost(request.ProposalCapabilities);
         foreach (var message in request.Messages)
         {
             if (!Enum.IsDefined(message.Role) || message.Content is null) throw new ArgumentException("A conversation message is invalid.");
@@ -84,7 +84,7 @@ public sealed class HttpChatProvider(HttpClient client, ICredentialVault vault) 
             if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
                 throw new AiException(AiFailure.InvalidResponse);
 
-            await foreach (var data in ServerSentEvents.ReadAsync(stream, cancellationToken))
+            await foreach (var data in ServerSentEvents.ReadAsync(stream, cancellationToken, request.ProposalCapabilities.HasFlag(JXAssistant.Core.Commands.CommandCapability.Clipboard) ? 262144 : 65536))
             {
                 if (data == "[DONE]") { state.MarkDone(); break; }
                 if (string.IsNullOrWhiteSpace(data)) continue;
@@ -210,7 +210,7 @@ public sealed class HttpChatProvider(HttpClient client, ICredentialVault vault) 
                 if (function.TryGetProperty("name", out var name)) Name.Append(name.GetString());
                 if (function.TryGetProperty("arguments", out var arguments)) Arguments.Append(arguments.GetString());
             }
-            if (Id.Length > 128 || Name.Length > 64 || Arguments.Length > 16384) throw new AiException(AiFailure.ResponseLimit);
+            if (Id.Length > 128 || Name.Length > 64 || Arguments.Length > CommandSuggestions.MaximumArgumentCharacters) throw new AiException(AiFailure.ResponseLimit);
         }
     }
 }

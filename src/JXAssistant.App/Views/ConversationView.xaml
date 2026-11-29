@@ -6,7 +6,7 @@
   <StackPanel Spacing="16">
     <StackPanel Spacing="6">
       <TextBlock Text="Conversation" Style="{ThemeResource TitleLargeTextBlockStyle}" />
-      <TextBlock Text="Chat with your chosen provider. Optional Windows desktop speech is available below. Chat cannot run actions; use the separate Windows commands workspace for manually approved commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      <TextBlock Text="Chat with your chosen provider. Optional Windows desktop speech is available below. Chat never executes actions automatically. Optional AI drafts must be reviewed and separately approved in Windows commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     </StackPanel>
     <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatStatus" AutomationProperties.LiveSetting="Polite" />
     <Expander Header="Provider configuration" IsEnabled="{Binding IsIdle}" IsExpanded="{Binding ConfigurationExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -55,16 +55,35 @@
         </DataTemplate>
       </ListView.ItemTemplate>
     </ListView>
+    <Expander Header="Windows action suggestions" IsExpanded="{Binding SuggestionsExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="ChatSuggestions">
+      <StackPanel Spacing="12">
+        <ToggleSwitch Header="Offer action drafts for this session" IsOn="{Binding OfferCommandSuggestions, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatOfferCommands"/>
+        <TextBlock Text="Off at startup. Your next Send may offer only enabled Windows capabilities to the provider as proposal schemas. A draft cannot execute, choose permissions, or approve itself. No automatic tool loop or result upload." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="{Binding SuggestionPermissions}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatSuggestionPermissions"/>
+        <Button Content="Review Windows permissions" Click="CommandPermissions_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatCommandPermissions"/>
+        <ItemsControl ItemsSource="{Binding Suggestions}" AutomationProperties.Name="Unapproved Windows action drafts">
+          <ItemsControl.ItemTemplate><DataTemplate>
+            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4">
+              <StackPanel Spacing="8">
+                <TextBlock Text="AI proposal only - nothing executed" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+                <Button Content="Review in Windows commands..." Tag="{Binding Id}" Click="ReviewCommand_Click" AutomationProperties.AutomationId="ChatReviewCommand"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Expander>
     <local:VoiceControls x:Name="VoicePanel" />
     <TextBox Header="Message" Text="{Binding Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="86" MaxHeight="180" MaxLength="16000" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatInput">
       <TextBox.KeyboardAccelerators><KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="SendAccelerator_Invoked"/></TextBox.KeyboardAccelerators>
     </TextBox>
     <StackPanel Orientation="Horizontal" Spacing="10">
       <Button Content="Send" Click="Send_Click" IsEnabled="{Binding CanSend}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="ChatSend" />
-      <Button Content="Stop" Click="Stop_Click" IsEnabled="{Binding IsSending}" AutomationProperties.AutomationId="ChatStop" />
+      <Button Content="Stop" Click="Stop_Click" IsEnabled="{Binding CanStop}" AutomationProperties.AutomationId="ChatStop" />
       <Button Content="New conversation" Click="Clear_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatClear" />
       <ProgressRing IsActive="{Binding IsSending}" Width="20" Height="20" />
     </StackPanel>
-    <TextBlock Text="Ctrl+Enter sends. Replies may be wrong. No Windows actions are executed. Conversation content is not saved to disk by JX." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    <TextBlock Text="Ctrl+Enter sends. Replies and action drafts may be wrong. Chat never executes Windows actions; separate approval is required. Conversation content is not saved to disk by JX." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
   </StackPanel>
 </UserControl>

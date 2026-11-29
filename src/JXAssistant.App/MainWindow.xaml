@@ -33,7 +33,9 @@
         <NavigationViewItem x:Name="AssistantNav" Content="Assistant" Tag="assistant" ToolTipService.ToolTip="Assistant"><NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="ConversationNav" AutomationProperties.AutomationId="ConversationNavigation" Content="Conversation" Tag="conversation" ToolTipService.ToolTip="Conversation"><NavigationViewItem.Icon><SymbolIcon Symbol="Message" /></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="CommandsNav" Content="Windows commands" Tag="commands" AutomationProperties.AutomationId="CommandsNavigation" ToolTipService.ToolTip="Windows commands"><NavigationViewItem.Icon><SymbolIcon Symbol="Permissions"/></NavigationViewItem.Icon></NavigationViewItem>
-        <NavigationViewItem x:Name="SettingsNav" Content="Settings" Tag="settings" ToolTipService.ToolTip="Settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="ScreenNav" Content="Screen tools" Tag="screen" AutomationProperties.AutomationId="ScreenNavigation" ToolTipService.ToolTip="Screen tools"><NavigationViewItem.Icon><SymbolIcon Symbol="Pictures"/></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="DesktopNav" Content="Desktop tasks" Tag="desktop" AutomationProperties.AutomationId="DesktopNavigation" ToolTipService.ToolTip="Desktop tasks"><NavigationViewItem.Icon><SymbolIcon Symbol="Edit"/></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="SettingsNav" AutomationProperties.AutomationId="SettingsNavigation" Content="Settings" Tag="settings" ToolTipService.ToolTip="Settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="DiagnosticsNav" Content="Diagnostics" Tag="diagnostics" ToolTipService.ToolTip="Diagnostics"><NavigationViewItem.Icon><SymbolIcon Symbol="Repair" /></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
       <NavigationView.FooterMenuItems><NavigationViewItem Content="About and privacy" Tag="about" ToolTipService.ToolTip="About and privacy"><NavigationViewItem.Icon><SymbolIcon Symbol="Help" /></NavigationViewItem.Icon></NavigationViewItem></NavigationView.FooterMenuItems>
@@ -65,6 +67,8 @@
           </StackPanel>
           <views:ConversationView x:Name="ConversationPage" Visibility="Collapsed" />
           <views:CommandsView x:Name="CommandsPage" Visibility="Collapsed" />
+          <views:ScreenView x:Name="ScreenPage" Visibility="Collapsed" />
+          <views:UiAutomationView x:Name="DesktopPage" Visibility="Collapsed" />
           <StackPanel x:Name="SettingsPage" Visibility="Collapsed" Spacing="20">
             <StackPanel Spacing="6"><TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Only operational settings are shown. Changes take effect when saved." Style="{StaticResource Muted}"/></StackPanel>
             <Border Style="{StaticResource Card}"><StackPanel Spacing="18">
@@ -115,5 +119,18 @@
 
       </Button>
     </Grid>
+    <Grid x:Name="ScreenActivity" Grid.Row="2" Margin="80,8,32,12" ColumnSpacing="12" Visibility="Collapsed">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ScreenStatus"/>
+      <Button Grid.Column="1" Content="Stop screen tools" Click="StopScreen_Click" AutomationProperties.AutomationId="GlobalScreenStop"/>
+    </Grid>
+    <StackPanel x:Name="DesktopActivity" Grid.Row="2" Margin="80,8,32,12" Spacing="8" Visibility="Collapsed">
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="DesktopStatus"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Pause" Click="PauseDesktop_Click" IsEnabled="{Binding CanPause}" AutomationProperties.AutomationId="DesktopPause"/>
+        <Button Content="Resume" Click="ResumeDesktop_Click" IsEnabled="{Binding CanResume}" AutomationProperties.AutomationId="DesktopResume"/>
+        <Button Content="Stop desktop tasks" Click="StopDesktop_Click" AutomationProperties.AutomationId="GlobalDesktopStop"/>
+      </StackPanel>
+    </StackPanel>
   </Grid>
 </Window>

@@ -8,6 +8,7 @@
     <Project Path="src/JXAssistant.Core/JXAssistant.Core.csproj" />
     <Project Path="src/JXAssistant.Infrastructure/JXAssistant.Infrastructure.csproj" />
     <Project Path="src/JXAssistant.Windows/JXAssistant.Windows.csproj" />
+    <Project Path="src/JXAssistant.AutomationHost/JXAssistant.AutomationHost.csproj"><Platform Project="x64" /></Project>
     <Project Path="src/JXAssistant.App/JXAssistant.App.csproj"><Platform Project="x64" /></Project>
   </Folder>
   <Folder Name="/tests/">

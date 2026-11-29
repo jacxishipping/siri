@@ -10,7 +10,13 @@ public sealed partial class ConversationView : UserControl
     private ConversationViewModel? model;
     private VoiceViewModel? voice;
     private CancellationToken lifetime;
+    public event Action<Guid>? CommandReviewRequested;
+    public event Action? CommandPermissionsRequested;
     public ConversationView() => InitializeComponent();
+    private void CommandPermissions_Click(object sender, RoutedEventArgs args) => CommandPermissionsRequested?.Invoke();
+    private void ReviewCommand_Click(object sender, RoutedEventArgs args)
+    { if (model is { IsIdle: true } && sender is Button { Tag: Guid id } && !lifetime.IsCancellationRequested) CommandReviewRequested?.Invoke(id); }
+    public void StopConversation() { model?.Cancel(); SuspendVoice(); }
     public void Attach(ConversationViewModel viewModel, VoiceViewModel voiceModel, CancellationToken cancellationToken)
     {
         if (model is not null) throw new InvalidOperationException("Conversation view is already attached.");

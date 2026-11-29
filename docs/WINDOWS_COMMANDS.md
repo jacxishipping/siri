@@ -1,12 +1,12 @@
 # Windows commands: implemented increment and acceptance
 
-Updated November 29, 2026. This is a manual native-command increment, not completion of the full Windows-control phase or Windows 11 acceptance. AI proposals remain blocked; there is no conversation tool executor.
+Updated November 29, 2026. This includes manual commands and optional AI-origin drafts for separate review, not completion of the full Windows-control phase or Windows 11 acceptance. There is no conversation tool executor or automatic result upload. See AI_COMMAND_PROPOSALS.md.
 
 ## Operational path
 
 The Windows commands workspace exposes nine sealed typed requests: discovered application launch, selected-output volume/mute, plain-text clipboard read/write, and selected-local-folder list/create/copy/move. Every action follows permission → immutable preview → separate native confirmation (Cancel by default) → execution → result/readback. Inventory refresh and preparing authorized metadata are not execution; clipboard text is not read for a preview.
 
-CommandPermissions is session-only and defaults off. A folder picked through the Windows App SDK FolderPicker is an independent local scope, not a filesystem-wide grant; JX does not save it. The OS picker may retain recent locations outside JX's app data. Permission/scope changes revoke pending approvals and signal cancellation. Stop, navigation, deactivation, hiding and shutdown discard pending work; restoring from tray requires a fresh preview and reactivates the workspace. A single root Escape accelerator cancels voice/commands when the app receives it; actual keyboard/Narrator acceptance remains pending.
+CommandPermissions is session-only and defaults off. A folder picked through the Windows App SDK FolderPicker is an independent local scope, not a filesystem-wide grant; JX does not save it. The OS picker may retain recent locations outside JX's app data. Permission/scope changes revoke pending approvals and signal cancellation. Stop, navigation, deactivation, hiding and shutdown discard pending work; only verification of an already human-approved application launch may finish after natural focus transfer to that application, without granting a new action; restoring from tray requires a fresh preview and reactivates the workspace. A single root Escape accelerator cancels voice/commands when the app receives it; actual keyboard/Narrator acceptance remains pending.
 
 CommandBroker stores at most eight previews for two minutes. Unpredictable IDs are consumed once, including busy/failing/interrupted attempts. Edits invalidate previews. One execution at a time, a 60-second deadline, permission-version/native-target rechecks and no automatic effect retry. The trusted native UI alone calls ExecuteApprovedAsync after confirmation. This in-process intent contract is not a boundary against code execution or same-user malware.
 
@@ -37,7 +37,7 @@ Test-NativeCommands.ps1 builds a standalone locked test helper, not shipped in t
 
 Windows Server 2025 build 26100 is the current host, not Windows 11. Windows 11 standard-user/keyboard/Narrator/DPI/multimonitor acceptance, packaged launch, real user-approved audio/clipboard behavior, arbitrary application readiness, filesystem/cloud compatibility and independent security review remain pending. Do not infer them from fake backends, private stations, read-only discovery or own-window tests.
 
-The broader phase still needs approved typed AI proposals, app/window management, recycle-bin deletion, controlled PowerShell and their security tests. The full objective also retains wake word/acoustic voice, authorized model acceptance, consented capture/OCR/UIA/multistep recovery, opt-in memory/routines and signed installation/update/rollback/security work.
+The broader phase still needs real-provider proposal acceptance, broader app/window management, recycle-bin deletion, controlled PowerShell and their security tests. The full objective also retains wake word/acoustic voice, authorized model acceptance, consented capture/OCR/UIA/multistep recovery, opt-in memory/routines and signed installation/update/rollback/security work.
 
 ## Primary references inspected
 

@@ -6,8 +6,9 @@ namespace JXAssistant.Infrastructure.AI;
 
 internal static class ServerSentEvents
 {
-    public static async IAsyncEnumerable<string> ReadAsync(Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public static async IAsyncEnumerable<string> ReadAsync(Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken, int maximumCharacters = 65536)
     {
+        if (maximumCharacters is not (65536 or 262144)) throw new ArgumentOutOfRangeException(nameof(maximumCharacters));
         using var reader = new StreamReader(stream, new UTF8Encoding(false, true), false, 4096, true);
         var buffer = new char[2048];
         var line = new StringBuilder();
@@ -40,14 +41,14 @@ internal static class ServerSentEvents
                     {
                         var value = line.ToString(5, line.Length - 5);
                         if (value.StartsWith(' ')) value = value[1..];
-                        if (data.Length + value.Length + 1 > 65536) throw new AiException(AiFailure.ResponseLimit);
+                        if (data.Length + value.Length + 1 > maximumCharacters) throw new AiException(AiFailure.ResponseLimit);
                         data.Append(value).Append('\n');
                     }
                     line.Clear();
                 }
                 else
                 {
-                    if (line.Length >= 65536) throw new AiException(AiFailure.ResponseLimit);
+                    if (line.Length >= maximumCharacters) throw new AiException(AiFailure.ResponseLimit);
                     line.Append(character);
                 }
             }

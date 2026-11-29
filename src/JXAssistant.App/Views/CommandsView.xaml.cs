@@ -27,7 +27,13 @@ public sealed partial class CommandsView : UserControl
     }
     public void ActivateWorkspace() => active = true;
     public void Suspend() { active = false; visit++; Stop(); }
-    public void Stop() { confirmation?.Hide(); model?.Cancel(); model?.ClearOutput(); }
+    public void Stop() { confirmation?.Hide(); model?.Stop(); }
+    public void HandleFocusLoss()
+    {
+        if (model?.IsApprovedApplicationLaunchRunning == true) return;
+        Stop();
+    }
+    private void DiscardSuggestion_Click(object sender, RoutedEventArgs args) => model?.DiscardImportedSuggestion();
     private async void Refresh_Click(object sender, RoutedEventArgs args)
     { if (model is not null && active && !lifetime.IsCancellationRequested) await model.RefreshInventoryAsync(lifetime); }
     private async void Prepare_Click(object sender, RoutedEventArgs args)
@@ -57,9 +63,9 @@ public sealed partial class CommandsView : UserControl
         var currentVisit = visit;
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = preview.Title,
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = preview.Title,
             Content = new ScrollViewer { MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = new TextBlock { Text = preview.Description + "\n\nOnly approve if every target and change is intended. Stop is not rollback.", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                Content = new TextBlock { Text = (model.HasImportedSuggestion ? "AI-origin draft. Compare this exact native action with your original request in the workspace. Model output is not authorization.\n\n" : "") + preview.Description + "\n\nOnly approve if every target and change is intended. Stop is not rollback.", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
             PrimaryButtonText = "Approve and run", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
         };
         confirmation = dialog;

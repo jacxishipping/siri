@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     public DesktopIntegrationStatus? IntegrationStatus { get; private set; }
     public event Action? ExitRequested;
 
-    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, CancellationToken lifetime)
+    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, ScreenViewModel screen, UiAutomationViewModel automation, CancellationToken lifetime)
     {
         this.model = model;
         this.lifetime = lifetime;
@@ -29,11 +29,24 @@ public sealed partial class MainWindow : Window
         ConversationPage.Attach(conversation, voice, lifetime);
         VoiceActivity.DataContext = voice;
         CommandActivity.DataContext = commands;
+        ScreenActivity.DataContext = screen;
+        DesktopActivity.DataContext = automation;
+        DesktopPage.Attach(automation, lifetime);
+        ScreenPage.Attach(screen, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
         CommandsPage.Attach(commands, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
+        ConversationPage.CommandPermissionsRequested += () => Navigation.SelectedItem = CommandsNav;
+        ConversationPage.CommandReviewRequested += async id =>
+        {
+            if (lifetime.IsCancellationRequested) return;
+            var suggestion = conversation.TakeCommandSuggestion(id);
+            if (suggestion is null) return;
+            Navigation.SelectedItem = CommandsNav;
+            await commands.ImportCommandSuggestionAsync(suggestion, lifetime);
+        };
         Activated += (_, args) =>
         {
             if (args.WindowActivationState == WindowActivationState.Deactivated)
-            { ConversationPage.SuspendVoice(); CommandsPage.Stop(); }
+            { ConversationPage.SuspendVoice(); CommandsPage.HandleFocusLoss(); ScreenPage.HandleFocusLoss(); DesktopPage.HandleFocusLoss(); }
         };
         Title = "JX Assistant";
         ExtendsContentIntoTitleBar = true;
@@ -59,15 +72,21 @@ public sealed partial class MainWindow : Window
 
     private void StopVoice_Click(object sender, RoutedEventArgs args) => ConversationPage.SuspendVoice();
     private void StopAllAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    { args.Handled = true; ConversationPage.SuspendVoice(); CommandsPage.Stop(); }
+    { args.Handled = true; ConversationPage.StopConversation(); CommandsPage.Stop(); ScreenPage.Stop(); DesktopPage.Stop(); }
 
-    public void SuspendCommands() => CommandsPage.Suspend();
-    private void StopCommand_Click(object sender, RoutedEventArgs args) => CommandsPage.Stop();
+    public void SuspendCommands() { ConversationPage.StopConversation(); CommandsPage.Suspend(); ScreenPage.Suspend(); DesktopPage.Suspend(); }
+    private void StopCommand_Click(object sender, RoutedEventArgs args) { ConversationPage.StopConversation(); CommandsPage.Stop(); }
+    private void StopScreen_Click(object sender, RoutedEventArgs args) => ScreenPage.Stop();
+    private void PauseDesktop_Click(object sender, RoutedEventArgs args) => DesktopPage.Pause();
+    private void ResumeDesktop_Click(object sender, RoutedEventArgs args) => DesktopPage.Resume();
+    private void StopDesktop_Click(object sender, RoutedEventArgs args) => DesktopPage.Stop();
 
 
     public void ShowAssistant()
     {
         if (ReferenceEquals(Navigation.SelectedItem, CommandsNav)) CommandsPage.ActivateWorkspace();
+        if (ReferenceEquals(Navigation.SelectedItem, ScreenNav)) ScreenPage.ActivateWorkspace();
+        if (ReferenceEquals(Navigation.SelectedItem, DesktopNav)) DesktopPage.ActivateWorkspace();
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized) presenter.Restore();
         Activate();
@@ -100,8 +119,10 @@ public sealed partial class MainWindow : Window
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        ConversationPage.SuspendVoice();
+        ConversationPage.StopConversation();
         CommandsPage.Suspend();
+        ScreenPage.Suspend();
+        DesktopPage.Suspend();
         if (allowClose) return;
         args.Cancel = true;
         if (model.ActivePreferences.CloseToTray && desktop?.IconPresent == true) AppWindow.Hide();
@@ -125,7 +146,13 @@ public sealed partial class MainWindow : Window
         if (tag == "commands") CommandsPage.ActivateWorkspace(); else CommandsPage.Suspend();
         CommandsPage.Visibility = tag == "commands" ? Visibility.Visible : Visibility.Collapsed;
         CommandActivity.Visibility = tag == "commands" ? Visibility.Visible : Visibility.Collapsed;
-        VoiceActivity.Visibility = tag == "commands" ? Visibility.Collapsed : Visibility.Visible;
+        if (tag == "screen") ScreenPage.ActivateWorkspace(); else ScreenPage.Suspend();
+        ScreenPage.Visibility = tag == "screen" ? Visibility.Visible : Visibility.Collapsed;
+        ScreenActivity.Visibility = tag == "screen" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "desktop") DesktopPage.ActivateWorkspace(); else DesktopPage.Suspend();
+        DesktopPage.Visibility = tag == "desktop" ? Visibility.Visible : Visibility.Collapsed;
+        DesktopActivity.Visibility = tag == "desktop" ? Visibility.Visible : Visibility.Collapsed;
+        VoiceActivity.Visibility = tag is "commands" or "screen" or "desktop" ? Visibility.Collapsed : Visibility.Visible;
         AssistantPage.Visibility = tag == "assistant" ? Visibility.Visible : Visibility.Collapsed;
         ConversationPage.Visibility = tag == "conversation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;

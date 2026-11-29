@@ -1,3 +1,5 @@
+using JXAssistant.Core.Commands;
+
 namespace JXAssistant.Core.AI;
 
 public sealed class ConversationContext
@@ -9,20 +11,22 @@ public sealed class ConversationContext
         + "Be concise, honest about uncertainty, and do not request secrets in conversation.";
     private readonly List<ChatMessage> completed = [];
 
-    public IReadOnlyList<ChatMessage> Build(string prompt, int maximumCharacters)
+    public IReadOnlyList<ChatMessage> Build(string prompt, int maximumCharacters, CommandCapability capabilities = CommandCapability.None)
     {
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > 16000)
             throw new ArgumentException("Enter a message of 1 to 16000 characters.");
-        if (maximumCharacters is < 2000 or > 100000 || prompt.Length + SystemInstruction.Length > maximumCharacters)
+        var instruction = SystemInstruction + (capabilities == CommandCapability.None ? "" : CommandSuggestions.Instruction);
+        var reserved = CommandSuggestions.CharacterCost(capabilities);
+        if (maximumCharacters is < 2000 or > 100000 || prompt.Length + instruction.Length + reserved > maximumCharacters)
             throw new ArgumentException("This message exceeds the saved context-character budget. Shorten it or increase the limit.");
         var selected = completed.ToList();
-        var total = selected.Sum(message => message.Content.Length) + prompt.Length + SystemInstruction.Length;
+        var total = selected.Sum(message => message.Content.Length) + prompt.Length + instruction.Length + reserved;
         while (selected.Count > 0 && total > maximumCharacters)
         {
             total -= selected[0].Content.Length + selected[1].Content.Length;
             selected.RemoveRange(0, 2);
         }
-        return new[] { new ChatMessage(ChatRole.System, SystemInstruction) }.Concat(selected).Append(new(ChatRole.User, prompt)).ToArray();
+        return new[] { new ChatMessage(ChatRole.System, instruction) }.Concat(selected).Append(new(ChatRole.User, prompt)).ToArray();
     }
 
     public void AppendCompleted(string prompt, string answer)

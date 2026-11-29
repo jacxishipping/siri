@@ -15,12 +15,14 @@ internal static class Program
     private static int Main(string[] arguments)
     {
         if (arguments.Length == 0) { Thread.Sleep(TimeSpan.FromSeconds(60)); return 0; }
-        if (arguments.Length != 2 || arguments[0] is not ("--clipboard" or "--clipboard-boundaries" or "--application")) return 2;
+        if (arguments.Length == 2 && arguments[0] == "--screen-source") return ScreenProbe.Source(arguments[1]);
+        if (arguments.Length == 2 && arguments[0] == "--desktop-source") return DesktopFixture.Source(arguments[1]);
+        if (arguments.Length != 2 || arguments[0] is not ("--clipboard" or "--clipboard-boundaries" or "--application" or "--screen" or "--desktop")) return 2;
         object report;
-        try { report = arguments[0].StartsWith("--clipboard", StringComparison.Ordinal) ? Clipboard(arguments[0] == "--clipboard-boundaries") : Application(); }
+        try { report = arguments[0] == "--desktop" ? DesktopProbe.RunAsync(arguments[1]).GetAwaiter().GetResult() : arguments[0] == "--screen" ? ScreenProbe.RunAsync(arguments[1]).GetAwaiter().GetResult() : arguments[0].StartsWith("--clipboard", StringComparison.Ordinal) ? Clipboard(arguments[0] == "--clipboard-boundaries") : Application(); }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            report = new { Success = false, ErrorType = error.GetType().Name, ErrorCode = error.HResult, Stage = error is ProbeFailure ? error.Message : "Native exception", RealClipboardAccessed = false };
+            report = new { Success = false, ErrorType = error.GetType().Name, ErrorCode = error.HResult, ScreenFailure = (error as JXAssistant.Core.Screen.ScreenException)?.Failure.ToString(), UiFailure = (error as JXAssistant.Core.Automation.UiException)?.Failure.ToString(), Stage = error is ProbeFailure ? error.Message : "Native exception", RealClipboardAccessed = false };
             File.WriteAllText(arguments[1], JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
             return 1;
         }
