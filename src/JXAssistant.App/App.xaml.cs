@@ -8,6 +8,11 @@ using JXAssistant.Core.Voice;
 using JXAssistant.Core.Commands;
 using JXAssistant.Core.Screen;
 using JXAssistant.Core.Automation;
+using JXAssistant.Core.Memory;
+using JXAssistant.Core.Reminders;
+using JXAssistant.Infrastructure.Reminders;
+using JXAssistant.App.Notifications;
+using JXAssistant.Infrastructure.Memory;
 using JXAssistant.Windows.Automation;
 using JXAssistant.Windows.Screen;
 using JXAssistant.Windows.Commands;
@@ -60,6 +65,13 @@ public partial class App : Application
             collection.AddSingleton<ICredentialVault, ProtectedFileCredentialVault>();
             collection.AddSingleton(_ => HttpChatProvider.CreateHttpClient());
             collection.AddSingleton<IChatProvider, HttpChatProvider>();
+            collection.AddSingleton<IPersonalStore, SqlitePersonalStore>();
+            collection.AddSingleton<IPersonalExporter, PersonalFileExporter>();
+            collection.AddSingleton<PersonalViewModel>();
+            collection.AddSingleton<IReminderRepository, SqliteReminderRepository>();
+            collection.AddSingleton<IReminderNotifications, WindowsReminderNotifications>();
+            collection.AddSingleton<ReminderService>();
+            collection.AddSingleton<ReminderViewModel>();
             collection.AddSingleton<ConversationViewModel>();
             collection.AddSingleton<IVoiceService, WindowsVoiceService>();
             collection.AddSingleton<VoiceViewModel>();
@@ -84,17 +96,26 @@ public partial class App : Application
             var commands = services.GetRequiredService<CommandsViewModel>();
             var screen = services.GetRequiredService<ScreenViewModel>();
             var automation = services.GetRequiredService<UiAutomationViewModel>();
+            var personal = services.GetRequiredService<PersonalViewModel>();
+            var reminders = services.GetRequiredService<ReminderViewModel>();
+            var reminderService = services.GetRequiredService<ReminderService>();
             var commandLog = services.GetRequiredService<ILogger<CommandBroker>>();
             services.GetRequiredService<CommandBroker>().Audit += audit => commandLog.LogInformation(new EventId(310),
                 "Native command phase {Kind} {Phase}.", audit.Kind, audit.Phase);
-            window = new MainWindow(model, conversation, voice, commands, screen, automation, lifetime.Token);
+            window = new MainWindow(model, conversation, voice, commands, screen, automation, personal, reminders, lifetime.Token);
             services.GetRequiredService<WindowsCommandBackend>().OwnerWindow = WinRT.Interop.WindowNative.GetWindowHandle(window);
             window.ExitRequested += () => _ = ShutdownAsync();
+            reminderService.Changed += () => window.DispatcherQueue.TryEnqueue(() => { if (!exiting) reminders.RefreshStatus(); });
+            services.GetRequiredService<IReminderNotifications>().OpenRequested += () => window.DispatcherQueue.TryEnqueue(window.ShowReminders);
             instance.Listen(() => window.DispatcherQueue.TryEnqueue(window.ShowAssistant));
             window.Activate();
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             startup.CancelAfter(TimeSpan.FromSeconds(20));
             await model.InitializeAsync(startup.Token);
+            await personal.InitializeAsync(startup.Token);
+            await reminders.InitializeAsync(startup.Token);
+            reminderService.Start(lifetime.Token);
+            if (options.ReminderActivation) window.ShowReminders();
             await conversation.InitializeAsync(startup.Token);
             await voice.RefreshAsync(startup.Token);
             if (exiting) return;
@@ -160,6 +181,10 @@ public partial class App : Application
                 await services.GetRequiredService<CommandsViewModel>().WhenIdle;
                 await services.GetRequiredService<ScreenViewModel>().WhenIdle;
                 await services.GetRequiredService<UiAutomationViewModel>().WhenIdle;
+                await services.GetRequiredService<PersonalViewModel>().WhenIdle;
+                await services.GetRequiredService<ReminderViewModel>().WhenIdle;
+                services.GetRequiredService<ReminderService>().Stop();
+                await services.GetRequiredService<ReminderService>().WhenStopped;
                 if (model.StartupSucceeded && model.ActivePreferences.DiagnosticHistoryEnabled)
                 {
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));

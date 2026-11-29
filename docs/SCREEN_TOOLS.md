@@ -38,7 +38,7 @@ For native backend proof, invoke the built probe DLL with `--screen <new-report-
 
 ## Remaining full-goal work
 
-Actual Windows 11/standard-user/keyboard/Narrator/high-contrast/DPI/multimonitor/HDR/privacy/protected-window acceptance; working real-picker preview/OCR end to end; explicitly consented model vision sharing/explanation; UI Automation; typed multistep tasks with approval, pause/resume/cancel/recovery and verified effects; prompt-injection defenses across those action boundaries. Memory, routines, real-provider/physical-audio acceptance and release/security work remain separate unfinished requirements.
+Actual Windows 11/standard-user/keyboard/Narrator/high-contrast/DPI/multimonitor/HDR/privacy/protected-window acceptance; working real-picker preview/OCR end to end; explicitly consented model vision sharing/explanation; general-application UI Automation and durable multistep recovery beyond the manually staged consented UIA increment (see DESKTOP_TASKS.md); prompt-injection defenses across those action boundaries. Full persistent intelligence beyond the separate local history/notes increment (see MEMORY_AND_HISTORY.md), reminders/routines, real-provider/physical-audio acceptance and release/security work remain separate unfinished requirements.
 
 ## Primary API contracts inspected
 

@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using JXAssistant.Core.AI;
 using JXAssistant.Core.Commands;
+using JXAssistant.Core.Memory;
 
 namespace JXAssistant.App.ViewModels;
 
@@ -28,9 +29,10 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     private readonly ICredentialVault vault;
     private readonly IChatProvider provider;
     private readonly CommandPermissions commandPermissions;
-    public ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider, CommandPermissions? commandPermissions = null)
+    private readonly IPersonalStore? personal;
+    public ConversationViewModel(IAiConfigurationStore configurationStore, ICredentialVault vault, IChatProvider provider, CommandPermissions? commandPermissions = null, IPersonalStore? personal = null)
     {
-        this.configurationStore = configurationStore; this.vault = vault; this.provider = provider;
+        this.configurationStore = configurationStore; this.vault = vault; this.provider = provider; this.personal = personal;
         this.commandPermissions = commandPermissions ?? new();
         this.commandPermissions.Changed += CommandPermissionsChanged;
     }
@@ -100,7 +102,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             await RefreshKeyStatusAsync(cancellationToken);
             ConfigurationExpanded = !ActiveConfiguration.Enabled || string.IsNullOrWhiteSpace(ActiveConfiguration.Model);
             Status = loaded.RecoveryNotice ?? (CanUseSavedConfiguration()
-                ? "Ready. Send uses the saved endpoint and model. Messages stay in this session only."
+                ? "Ready. Send uses the saved endpoint and model. Local history is off by default; review Memory & history for current settings."
                 : "Configure a model, explicitly allow sending to its endpoint, and save. No network request has been made.");
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Status = SafeError(exception); }
@@ -162,6 +164,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             var capabilities = OfferCommandSuggestions ? AvailableProposalCapabilities : CommandCapability.None;
             var epoch = suggestionEpoch;
             var messages = context.Build(prompt, ActiveConfiguration.MaxContextCharacters, capabilities);
+            var historyTicket = personal?.BeginHistory();
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             requestCancellation = cancellation;
             IsSending = true;
@@ -231,7 +234,15 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
             {
                 context.AppendCompleted(prompt, answer.Content);
                 answer.SetState("Complete");
-                Status = "Response complete. No Windows action was executed. Messages remain in this session only.";
+                Status = "Response complete. No Windows action was executed.";
+                try
+                {
+                    var saved = personal is not null && await personal.RecordTurnAsync(historyTicket, prompt, answer.Content, cancellation.Token);
+                    Status += saved ? " This completed turn was protected and saved to opted-in local history."
+                        : " This turn was not saved to local history; consent must be on before a request starts and remain on until saving.";
+                }
+                catch (Exception persistenceError) when (persistenceError is not OutOfMemoryException)
+                { Status += " Local history saving did not complete. The AI response is still complete; review Memory & history and storage access."; }
             }
             else throw new AiException(AiFailure.InvalidResponse);
             complete = true;
@@ -267,7 +278,7 @@ public sealed partial class ConversationViewModel : INotifyPropertyChanged, IDis
     {
         if (busy || disposed) return;
         RevokeCommandSuggestions(); context.Clear(); Messages.Clear(); Draft = "";
-        Status = "Conversation cleared from this session. No conversation file or database history was written; clearing does not erase data already received by a provider.";
+        Status = "Conversation cleared from this session. This does not delete opted-in local history; use Memory & history to delete saved records. Provider-held data is not erased.";
     }
 
     private void PruneTranscript()

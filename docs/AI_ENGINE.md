@@ -11,13 +11,13 @@ The full roadmap remains in scope. Windows 11 hardware acceptance is not waived 
 - Require HTTPS except literal loopback HTTP. Reject embedded credentials, query strings, fragments and redirects. Disable automatic redirects and cookies in production transport.
 - Bound configuration, context, response bytes, SSE lines/events, tool-call accumulation and transcript. Support streaming/nonstreaming, total deadlines, cancellation and bounded retries only for explicit transient HTTP rejections before any content. Never automatically replay a partial or ambiguous failed request.
 - Model output is untrusted plain text. Aggregate/validate complete tool-proposal turns but never execute them from chat. Optional session consent offers fixed permission-scoped draft schemas; a user imports a draft into the separate native permission/preview/confirmation workflow. No automatic provider continuation or native-result upload. See AI_COMMAND_PROPOSALS.md.
-- Conversations are session-only. Diagnostic SQLite is not conversational or personal memory. Persistent history remains separate opt-in work.
+- Provider context is session-only. Diagnostic SQLite is not conversational or personal memory. Separate opt-in local history now saves only future completed ordinary text turns with valid start/commit consent; it never automatically recalls saved records or notes. A personal-store failure does not invalidate a completed provider answer. Session clearing does not delete saved history. See MEMORY_AND_HISTORY.md.
 
 ## Verification and remaining gates
 
 Test protocol parsing, bounded input, cancellation, truncation, retry behavior, credential isolation and actual Windows DPAPI. Exercise actual loopback HTTP/native UI with an explicitly deterministic test server; this does not establish real-model quality or authorized provider access.
 
-External gates remain: actual Windows 11/standard-user/multimonitor/audio acceptance; authorized real-provider conversation; permission-reviewed native controls/desktop workflows; opt-in memory/routines; independent security review; signed install/update/rollback/uninstall. No mocked response or Server screenshot satisfies these gates.
+External gates remain: actual Windows 11/standard-user/multimonitor/audio acceptance; authorized real-provider conversation; permission-reviewed native controls/desktop workflows; complete memory/reminder/routine acceptance; independent security review; signed install/update/rollback/uninstall. No mocked response or Server screenshot satisfies these gates.
 
 ## Native provider expansion
 

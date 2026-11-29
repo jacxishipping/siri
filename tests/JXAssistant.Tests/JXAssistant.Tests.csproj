@@ -12,6 +12,8 @@
     <Compile Include="../../src/JXAssistant.App/ViewModels/CommandSuggestionReview.cs" Link="CommandSuggestionReview.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/ScreenViewModel.cs" Link="ScreenViewModel.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/UiAutomationViewModel.cs" Link="UiAutomationViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/PersonalViewModel.cs" Link="PersonalViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/ReminderViewModel.cs" Link="ReminderViewModel.cs" />
     <Compile Include="../../src/JXAssistant.Windows/WindowsVoiceService.cs" Link="WindowsVoiceService.cs" />
     <Compile Include="../../src/JXAssistant.Windows/SapiPcmStream.cs" Link="SapiPcmStream.cs" />
     <Compile Include="../../src/JXAssistant.Windows/Commands/*.cs" Link="Commands/%(Filename)%(Extension)" />

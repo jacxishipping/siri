@@ -103,7 +103,7 @@ public sealed class AssistantViewModel(ISettingsStore settings, IDiagnosticsRepo
             await database.PruneAsync(preferences.RetentionDays, cancellationToken);
             if (preferences.DiagnosticHistoryEnabled) await database.AppendAsync(LifecycleEvent.SettingsSaved, cancellationToken);
             await RefreshDatabaseAsync(cancellationToken);
-            Notice = "Preferences saved locally. Native registration results are shown below. Disabling history stops new records; use Clear diagnostic history to remove existing records.";
+            Notice = "Preferences saved locally. Native registration results are shown below. Disabling diagnostic history stops new diagnostic records; use Clear diagnostic history to remove existing diagnostic records. Personal memory and chat history have separate controls.";
             logger.LogInformation(new EventId(101), "Preferences saved.");
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -129,7 +129,7 @@ public sealed class AssistantViewModel(ISettingsStore settings, IDiagnosticsRepo
         {
             await database.ClearAsync(cancellationToken);
             await RefreshDatabaseAsync(cancellationToken);
-            Notice = "Diagnostic history cleared. No personal-memory or conversation data is stored in this phase.";
+            Notice = "Diagnostic history cleared. Personal memory, opted-in conversation history and exported files were not changed; use Memory & history for those local records.";
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         { logger.LogError(new EventId(201), exception, "Clear failed."); Notice = SafeError(exception); }

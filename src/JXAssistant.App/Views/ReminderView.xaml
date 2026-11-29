@@ -1,0 +1,58 @@
+<UserControl x:Class="JXAssistant.App.Views.ReminderView" IsEnabled="{Binding IsIdle}"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:JXAssistant.App.Views">
+ <UserControl.Resources>
+  <local:BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/><Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="20"/></Style>
+  <Style x:Key="Hint" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+ </UserControl.Resources>
+ <StackPanel Spacing="20">
+  <StackPanel Spacing="6"><TextBlock Text="Reminders" Style="{ThemeResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/><TextBlock Text="A schedule you choose, not activity monitoring. Reminder text never runs commands or goes to an AI provider." Style="{StaticResource Hint}"/></StackPanel>
+  <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="ReminderStatus" AutomationProperties.LiveSetting="Polite"/>
+  <TextBlock Text="{Binding PrivacyWarning}" Visibility="{Binding HasPrivacyWarning, Converter={StaticResource BoolVisibility}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" AutomationProperties.AutomationId="ReminderPrivacyWarning"/>
+  <Button Content="Retry reminder storage" Click="Retry_Click" Visibility="{Binding NeedsInitialization, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="ReminderRetry"/>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Privacy &amp; delivery" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="{Binding ConsentState}" TextWrapping="Wrap" AutomationProperties.AutomationId="ReminderConsentState"/>
+   <Button Content="{Binding ConsentAction}" Click="Consent_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="ReminderConsent"/>
+   <TextBlock Text="JX must remain open, including in the tray. Closed-app and sleep-time delivery are not supported; overdue schedules catch up at next launch. No auto-start entry or background task is installed. Windows may suppress banners even when it accepts them." Style="{StaticResource Hint}"/>
+   <Button Content="{Binding WindowsAction}" Click="Windows_Click" IsEnabled="{Binding CanConfigureWindows}" AutomationProperties.AutomationId="ReminderWindowsConsent"/>
+   <TextBlock Text="{Binding NotificationStatus}" Style="{StaticResource Hint}" AutomationProperties.AutomationId="ReminderNotificationStatus"/>
+   <Button Content="{Binding DetailsAction}" Click="Details_Click" IsEnabled="{Binding CanConfigureDetails}" AutomationProperties.AutomationId="ReminderDetailsConsent"/>
+   <TextBlock Text="Windows alerts hide your title and text by default. Sharing details is a separate opt-in: Windows notification history, lock screens and other viewers may retain readable copies outside JX protection and retention." Style="{StaticResource Hint}"/>
+   <TextBlock Text="{Binding Health}" Style="{StaticResource Hint}" AutomationProperties.AutomationId="ReminderHealth"/>
+   <Expander Header="Quiet hours &amp; retention" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><StackPanel Spacing="12">
+    <CheckBox Content="Suppress Windows alerts during quiet hours" IsChecked="{Binding QuietHours, Mode=TwoWay}" AutomationProperties.AutomationId="ReminderQuietHours"/>
+    <NumberBox Header="Quiet start hour, device local time (0-23)" Value="{Binding QuietStart, Mode=TwoWay}" Minimum="0" Maximum="23" SpinButtonPlacementMode="Inline" Width="270" HorizontalAlignment="Left"/>
+    <NumberBox Header="Quiet end hour, exclusive (0-23)" Value="{Binding QuietEnd, Mode=TwoWay}" Minimum="0" Maximum="23" SpinButtonPlacementMode="Inline" Width="270" HorizontalAlignment="Left"/>
+    <NumberBox Header="Retention for completed/no-next schedules (days)" Value="{Binding RetentionDays, Mode=TwoWay}" Minimum="1" Maximum="365" SpinButtonPlacementMode="Inline" Width="320" HorizontalAlignment="Left" AutomationProperties.AutomationId="ReminderRetention"/>
+    <TextBlock Text="Quiet hours suppress banners, not the in-app due list; suppressed alerts are not replayed. At most one Windows alert is attempted per minute. Uncertain submissions are not retried. Active future/recurring schedules are kept; schedules with no next occurrence age out on access, while running or at next launch. Up to 200 reminders / 8 MiB protected payload are allowed without silent eviction." Style="{StaticResource Hint}"/>
+    <Button Content="Review timing &amp; retention" Click="Timing_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="ReminderTiming"/>
+   </StackPanel></Expander>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Your schedules" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="{Binding DueSummary}" TextWrapping="Wrap" AutomationProperties.AutomationId="ReminderDueSummary"/>
+   <TextBox Header="Search local titles and text" Text="{Binding Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.AutomationId="ReminderQuery"/>
+   <Button Content="Refresh local reminders" Click="Search_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="ReminderSearch"/>
+   <ListView ItemsSource="{Binding Matches}" SelectionChanged="Record_SelectionChanged" Height="150" SelectionMode="Single" AutomationProperties.Name="Local reminders" AutomationProperties.AutomationId="ReminderMatches"><ListView.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap"/></DataTemplate></ListView.ItemTemplate></ListView>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Review a reminder" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="{Binding SelectionLabel}" Style="{StaticResource Hint}" AutomationProperties.AutomationId="ReminderSelection"/>
+   <Button Content="New reminder" Click="New_Click" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderNew"/>
+   <StackPanel Spacing="12">
+    <TextBox Header="Title (up to 120 characters)" Text="{Binding Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="120" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderTitle"/>
+    <TextBox Header="Reminder text (up to 2,000 characters)" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="200" ScrollViewer.VerticalScrollBarVisibility="Auto" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderText"/>
+    <TextBox Header="Future local date/time: yyyy-MM-dd HH:mm (optional :ss)" Text="{Binding DueLocal, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="19" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderDue"/>
+    <TextBlock Text="{Binding ZoneLabel}" Style="{StaticResource Hint}"/>
+    <ComboBox Header="Repeat" SelectedIndex="{Binding RepeatIndex, Mode=TwoWay}" MinWidth="200" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderRepeat"><ComboBoxItem Content="Once"/><ComboBoxItem Content="Daily"/><ComboBoxItem Content="Weekly"/></ComboBox>
+    <CheckBox Content="If the local clock repeats, use its second occurrence" IsChecked="{Binding LaterAmbiguous, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" AutomationProperties.AutomationId="ReminderAmbiguous"/>
+    <TextBlock Text="The scheduling zone is stored with each reminder. Nonexistent initial clock times are rejected; recurring times skip a spring-forward gap. Saving an existing reminder replaces its schedule and clears its due state. Changing device zones does not silently move saved schedules." Style="{StaticResource Hint}"/>
+   </StackPanel>
+   <Button Content="Review &amp; save reminder" Click="Save_Click" IsEnabled="{Binding CanSave}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="ReminderSave"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Snooze 10 minutes" Click="Snooze_Click" IsEnabled="{Binding CanAct}" AutomationProperties.AutomationId="ReminderSnooze"/><Button Content="Dismiss occurrence" Click="Dismiss_Click" IsEnabled="{Binding CanAct}" AutomationProperties.AutomationId="ReminderDismiss"/></StackPanel>
+   <Button Content="Delete selected reminder" Click="Delete_Click" IsEnabled="{Binding CanDelete}" AutomationProperties.AutomationId="ReminderDelete"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12"><TextBlock Text="Local data controls" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/><TextBlock Text="Title, text and schedule payloads use Windows current-user encryption. Record IDs, due times, counts and privacy settings are not encrypted. This is not protection against software running as you or an administrator. Do not save passwords or API keys. Deletion is logical, not secure disk erasure." Style="{StaticResource Hint}"/><Button Content="Delete all reminder records" Click="Clear_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="ReminderClear"/></StackPanel></Border>
+ </StackPanel>
+</UserControl>

@@ -2,7 +2,7 @@
 
 A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App SDK 2.7**. No Electron, Tauri, web shell, Python runtime, cloud requirement or simulated OS commands.
 
-**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control and personal memory remain unavailable. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
+**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace with optional AI-origin drafts are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, automatic AI execution, autonomous desktop control remain unavailable. Opt-in encrypted local history, user-authored memory notes and manually authored reminders are available. Running-app reminders are real; standard-user Windows notification delivery, closed-app scheduling, routines and broader proactive features remain unfinished. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
 
 ## What works
 
@@ -26,13 +26,13 @@ Open **Conversation**, choose the implemented API protocol, enter your provider'
 
 Explicitly allow sending to the endpoint, then **Save configuration**. Saving is local only. **Send** or Ctrl+Enter submits the current prompt and bounded completed context to the saved provider; provider charges/retention policies may apply. Stop cancels without claiming to undo remote processing or charges. No credentials or paid-provider approval were provided during automated development tests, which use a clearly labeled deterministic loopback fixture rather than a real model.
 
-Messages remain in the current session only. New conversation clears that context; changing the provider endpoint/protocol/model also clears it. Incomplete, filtered, refused and action-proposal turns are not reused as successful context. Chat cannot execute actions. Optional AI-origin drafts require separate review and human approval in Windows commands.
+Provider context stays in session memory. Local history is off by default; when separately enabled before sending, completed ordinary text turns are protected and saved locally. New conversation clears session context, not saved history; changing the provider endpoint/protocol/model also clears session context. Saved history and notes are not automatically recalled or sent. Incomplete, filtered, refused and action-proposal turns are not reused as successful context. Chat cannot execute actions. Optional AI-origin drafts require separate review and human approval in Windows commands.
 
 ## Optional Windows desktop speech
 
 In **Conversation > Voice and microphone**, refresh devices/engines, explicitly select a microphone and enable microphone access for this session. Hold **Hold to talk** (or Space/Enter while focused) and release to transcribe; **Start recording / Finish recording** provides an accessible alternative. The live pipeline recognizes while capturing, with provisional text and at most 30 seconds of input. Release finalizes the transcript. Starting while JX speaks stops playback and waits for cleanup before opening the mic; releasing during that wait prevents a late recording. If no engine/device exists it reports unavailable; nothing is downloaded or substituted.
 
-Review the transcript and **Add transcript to Message**; this appends without sending. Explicit **Send** then shares text with the configured AI endpoint. Audio is not saved or submitted by JX. Separately opt into **Speak completed replies**, choose an installed desktop voice and rate, or read the latest completed answer. Output uses the Windows default playback device. Voice consents and transcripts do not persist across restart.
+Review the transcript and **Add transcript to Message**; this appends without sending. Explicit **Send** then shares text with the configured AI endpoint. Audio is not saved or submitted by JX. Separately opt into **Speak completed replies**, choose an installed desktop voice and rate, or read the latest completed answer. Output uses the Windows default playback device. Voice consents and the voice editor do not persist across restart. Once reviewed transcript text is explicitly added and sent as a chat message, enabled local chat history can save the completed text turn.
 
 Activity status and Stop remain outside the scroll area. The Windows commands workspace shows its own command status/Stop after canceling voice; other views retain the voice indicator and **Stop voice**. Stop/Escape, navigating away, hiding, app deactivation or shutdown cancels audio and invalidates pending automatic readback. Endpoint notifications revoke a disconnected mic selection/consent; a reconnected/default mic is never selected or started automatically. Refresh, reselect and renew consent to recover. See `docs/VOICE_ENGINE.md` for limits, trusted-engine assumptions and pending physical/Windows 11 tests.
 
@@ -59,6 +59,20 @@ Only fixed, permission-scoped proposal schemas are offered to the provider. Loca
 Open **Screen tools**, enable session-only consent and explicitly check Windows availability. **Capture once...** requires a fresh Windows picker selection for one frozen frame; select an installed OCR language and explicitly **Read text locally**. Screen content is untrusted data, never instructions or action permission, and is not automatically sent to chat, spoken, saved or executed. Stop/navigation/hiding/revocation/expiry clear the context; there is no background monitor or capture fallback.
 
 Actual own-window native capture and Windows OCR are verified on this Server host. The native UI's default-off consent controls are verified, but interactive picker approval, product preview/OCR and Windows 11 hardware acceptance remain unverified. This is not complete screen understanding or a desktop agent. See [workflow, limits and precise evidence](docs/SCREEN_TOOLS.md).
+
+## Manually staged desktop tasks
+
+Open **Desktop tasks** for default-off, separately consented UI Automation. Enter an exact process name, explicitly select its window, inspect bounded control metadata, then enable actions and manually stage up to eight exact Edit/Invoke steps. Create a fresh preview and separately confirm; Pause/Resume/Stop remain outside the scroll area. App/screen/model text never supplies authority or generates these plans. Preparation reads current editable values locally for precondition hashes; nothing is sent to a model. Stop is not rollback.
+
+The isolated native helper and owned-window workflow are verified locally, including a published app with real edits/result-checked invocation and explicit pauses/cancellation. This is not general app, Windows 11 or security certification; durable recovery and AI planning remain unfinished. See [desktop tasks](docs/DESKTOP_TASKS.md) for limits, evidence and reproduction. Published builds must include app PRI/XBF resources and the entire `AutomationHost` subdirectory.
+
+## Opt-in memory and history
+
+Open **Memory & history** for separate, default-off local-history and personal-note consent. Completed text turns save only if history consent was already enabled when the request began and remains valid at commit. Notes are manually authored; neither saved notes nor history automatically enter AI prompts. Search, note editing, selected/all deletion, plaintext JSON export and 1-365-day retention controls are implemented. Disabling a data kind logically deletes its saved records; failures are explicitly reported and can leave on-disk settings/data intact. Export picker save acceptance, import, automatic recall, routines and broader proactive features remain open. Reminders are a separate opt-in workspace with their own limits and acceptance gates. See [MEMORY_AND_HISTORY.md](docs/MEMORY_AND_HISTORY.md).
+
+## Opt-in reminders
+
+Open **Reminders** for separately consented local once/daily/weekly schedules, exact native save previews, local search/edit/delete, 10-minute snooze, Dismiss, quiet hours, retention and disable-and-purge. Due attention updates while JX remains open, including in the tray; reminders never execute their text or contact AI. Scheduling while JX is closed/asleep is not implemented. Windows alerts and sharing readable details are independent default-off choices; this elevated Server host verifies honest native refusal, not successful standard-user notification delivery. See [REMINDERS.md](docs/REMINDERS.md) for precise behavior, accumulated owned-data evidence and remaining acceptance.
 
 ## Build and run
 
@@ -103,9 +117,11 @@ Default: `%LOCALAPPDATA%\JXAssistant`.
 | `ai-settings.json` | Nonsecret protocol, endpoint, model, limits and explicit sending consent |
 | `credentials/<scope>.bin` | Current-user DPAPI ciphertext bound to the endpoint/protocol; saved only when a key is supplied |
 | `jxassistant.db` | Schema and optional start/stop/settings-save event types, at most 1,000 retained events |
+| `personal.db` | Separate opt-in history/notes; content protected by current-user DPAPI, metadata/settings unencrypted; 200 turns, 200 notes, shared 16 MiB protected-content cap |
+| `reminders.db` | Separate opt-in schedules; current-user DPAPI payloads, unencrypted timing/count/privacy metadata; 200 records / 8 MiB protected-content cap |
 | `logs/jx-*.jsonl` | Fixed event names/IDs and exception type/HResult, at most seven rotated files |
 
-Diagnostic history is **off by default**. Disabling it stops new lifecycle records, but existing records remain until cleared or expired. Clear requires confirmation. Logical SQLite deletion is not a secure-erasure guarantee. Logs remain separate for operational errors and contain no prompt/audio/screenshot/key/exception-message content. Ordinary configuration and SQLite are not encrypted. Only API-key files receive DPAPI protection; it is not a boundary against same-user malware or administrators. JX writes no conversation transcript to disk, but cannot guarantee memory/pagefile secure erasure or control provider retention. Runtime network requests occur only on explicit consented Send. See [SECURITY.md](SECURITY.md).
+Diagnostic history is **off by default**. Disabling it stops new lifecycle records, but existing records remain until cleared or expired. Clear requires confirmation. Logical SQLite deletion is not a secure-erasure guarantee. Logs remain separate for operational errors and contain no prompt/audio/screenshot/key/exception-message content. Ordinary configuration and diagnostic SQLite are not encrypted. API-key files and the separate opted-in personal-content payloads receive current-user DPAPI protection; metadata and privacy settings do not. This is not a boundary against same-user malware or administrators. Opted-in completed text turns may be saved in protected local history; JX cannot guarantee memory/pagefile secure erasure or control provider retention. Runtime network requests occur only on explicit consented Send. See [SECURITY.md](SECURITY.md).
 
 `--data-dir <absolute-directory>` changes the local directory. `--smoke-test <absolute-report-path>` requires an explicit data directory and launches the actual native window, verifies HWND/database/requested native registrations, writes JSON and exits. Test artifacts live in ignored `.artifacts/`; tests never overwrite normal user settings.
 
@@ -117,8 +133,9 @@ Diagnostic history is **off by default**. Disabling it stops new lifecycle recor
 - `src/JXAssistant.Core`: platform-neutral contracts and validated state.
 - `src/JXAssistant.Infrastructure`: JSON, SQLite and structured logs.
 - `src/JXAssistant.Windows`: native notification/hotkey/single-instance, speech, inventory and typed Windows command backends.
-- 	ests/JXAssistant.Tests: unit, integration and security test folders; native UI tests are separate PowerShell scripts.
-- 	ests/JXAssistant.NativeCommandProbe: standalone disposable native test helper, not part of the application or an AI tool.
+- `src/JXAssistant.AutomationHost`: self-contained on-demand UIA worker, separate from the WinUI shell; deployed under `AutomationHost`.
+- `tests/JXAssistant.Tests`: unit, integration and security test folders; native UI tests are separate PowerShell scripts.
+- `tests/JXAssistant.NativeCommandProbe`: standalone disposable native test helper, not part of the application or an AI tool.
 - `docs/ARCHITECTURE.md`: system design, future module boundaries, speech/KWS evaluation, permissions and source references.
 
 Future modules are documented rather than shipped as empty implementations. **The current development host is Windows Server 2025, not Windows 11.** Server launch/test success does not satisfy the Windows 11 acceptance gate. Supported Windows 11 lifecycle, theme, tray, keyboard, accessibility and physical-audio verification remain required. User-authorized implementation is advancing while these external acceptance gates remain explicitly unverified.

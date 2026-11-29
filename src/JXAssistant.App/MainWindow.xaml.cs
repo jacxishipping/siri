@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     public DesktopIntegrationStatus? IntegrationStatus { get; private set; }
     public event Action? ExitRequested;
 
-    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, ScreenViewModel screen, UiAutomationViewModel automation, CancellationToken lifetime)
+    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, ScreenViewModel screen, UiAutomationViewModel automation, PersonalViewModel personal, ReminderViewModel reminders, CancellationToken lifetime)
     {
         this.model = model;
         this.lifetime = lifetime;
@@ -32,6 +32,15 @@ public sealed partial class MainWindow : Window
         ScreenActivity.DataContext = screen;
         DesktopActivity.DataContext = automation;
         DesktopPage.Attach(automation, lifetime);
+        PersonalPage.Attach(personal, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
+        ReminderPage.Attach(reminders, lifetime);
+        ReminderAttention.DataContext = reminders;
+        PersonalPage.ChatReferenceRequested += draft =>
+        {
+            if (!conversation.IsIdle || !string.IsNullOrEmpty(conversation.Draft)) { personal.ReportDraftUnavailable(); return; }
+            conversation.Draft = draft;
+            Navigation.SelectedItem = ConversationNav;
+        };
         ScreenPage.Attach(screen, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
         CommandsPage.Attach(commands, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
         ConversationPage.CommandPermissionsRequested += () => Navigation.SelectedItem = CommandsNav;
@@ -74,7 +83,7 @@ public sealed partial class MainWindow : Window
     private void StopAllAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     { args.Handled = true; ConversationPage.StopConversation(); CommandsPage.Stop(); ScreenPage.Stop(); DesktopPage.Stop(); }
 
-    public void SuspendCommands() { ConversationPage.StopConversation(); CommandsPage.Suspend(); ScreenPage.Suspend(); DesktopPage.Suspend(); }
+    public void SuspendCommands() { ConversationPage.StopConversation(); CommandsPage.Suspend(); ScreenPage.Suspend(); DesktopPage.Suspend(); PersonalPage.Suspend(); ReminderPage.Suspend(); }
     private void StopCommand_Click(object sender, RoutedEventArgs args) { ConversationPage.StopConversation(); CommandsPage.Stop(); }
     private void StopScreen_Click(object sender, RoutedEventArgs args) => ScreenPage.Stop();
     private void PauseDesktop_Click(object sender, RoutedEventArgs args) => DesktopPage.Pause();
@@ -152,7 +161,11 @@ public sealed partial class MainWindow : Window
         if (tag == "desktop") DesktopPage.ActivateWorkspace(); else DesktopPage.Suspend();
         DesktopPage.Visibility = tag == "desktop" ? Visibility.Visible : Visibility.Collapsed;
         DesktopActivity.Visibility = tag == "desktop" ? Visibility.Visible : Visibility.Collapsed;
-        VoiceActivity.Visibility = tag is "commands" or "screen" or "desktop" ? Visibility.Collapsed : Visibility.Visible;
+        if (tag != "personal") PersonalPage.Suspend();
+        PersonalPage.Visibility = tag == "personal" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "reminders") ReminderPage.ActivateWorkspace(); else ReminderPage.Suspend();
+        ReminderPage.Visibility = tag == "reminders" ? Visibility.Visible : Visibility.Collapsed;
+        VoiceActivity.Visibility = tag is "commands" or "screen" or "desktop" or "personal" or "reminders" ? Visibility.Collapsed : Visibility.Visible;
         AssistantPage.Visibility = tag == "assistant" ? Visibility.Visible : Visibility.Collapsed;
         ConversationPage.Visibility = tag == "conversation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
@@ -160,6 +173,14 @@ public sealed partial class MainWindow : Window
         AboutPage.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public void ShowReminders()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        ShowAssistant();
+        if (ReferenceEquals(Navigation.SelectedItem, RemindersNav)) ReminderPage.ActivateWorkspace();
+        else Navigation.SelectedItem = RemindersNav;
+    }
+    private void OpenReminders_Click(object sender, RoutedEventArgs args) => ShowReminders();
     private void OpenConversation_Click(object sender, RoutedEventArgs args) => Navigation.SelectedItem = ConversationNav;
     private void OpenSettings_Click(object sender, RoutedEventArgs args) => Navigation.SelectedItem = SettingsNav;
     private async void Save_Click(object sender, RoutedEventArgs args) => await RunOperationAsync(model.SaveAsync);

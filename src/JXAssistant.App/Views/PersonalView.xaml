@@ -1,0 +1,47 @@
+<UserControl x:Class="JXAssistant.App.Views.PersonalView" IsEnabled="{Binding IsIdle}"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:JXAssistant.App.Views">
+ <UserControl.Resources>
+  <local:BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/><Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="20"/></Style>
+  <Style x:Key="Hint" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+ </UserControl.Resources>
+ <StackPanel Spacing="20">
+  <StackPanel Spacing="6"><TextBlock Text="Memory &amp; history" Style="{ThemeResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/><TextBlock Text="Your local record, under your control. Neither saved notes nor history are automatically added to AI prompts." Style="{StaticResource Hint}"/></StackPanel>
+  <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="PersonalStatus" AutomationProperties.LiveSetting="Polite"/>
+  <TextBlock Text="{Binding PrivacyWarning}" Visibility="{Binding HasPrivacyWarning, Converter={StaticResource BoolVisibility}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" AutomationProperties.AutomationId="PersonalPrivacyWarning"/>
+  <Button Content="Retry personal storage" Click="Retry_Click" Visibility="{Binding NeedsInitialization, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="PersonalRetry"/>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="14">
+   <TextBlock Text="Choose what stays" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="{Binding HistoryState}" TextWrapping="Wrap"/><Button Content="{Binding HistoryAction}" Click="History_Click" AutomationProperties.AutomationId="HistoryConsentButton" IsEnabled="{Binding IsReady}"/>
+   <TextBlock Text="{Binding MemoryState}" TextWrapping="Wrap"/><Button Content="{Binding MemoryAction}" Click="Memory_Click" AutomationProperties.AutomationId="MemoryConsentButton" IsEnabled="{Binding IsReady}"/>
+   <TextBlock Text="Content is encrypted with Windows current-user protection; timestamps, counts and privacy settings are not. This does not protect against software running as you or an administrator. Do not save passwords or API keys here." Style="{StaticResource Hint}"/>
+   <NumberBox Header="Retention in days (1-365)" Value="{Binding RetentionDays, Mode=TwoWay}" Minimum="1" Maximum="365" SpinButtonPlacementMode="Inline" Width="240" HorizontalAlignment="Left" AutomationProperties.AutomationId="PersonalRetention"/>
+   <Button Content="Apply retention" Click="Retention_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalApplyRetention"/>
+   <TextBlock Text="Retention covers history and notes from their original creation date. Expired records are deleted on access, every minute while running, and at next launch. History keeps up to 200 turns, trimming the oldest. Notes are capped at 200 without eviction. A shared 16 MiB protected-content limit blocks additional writes when full. Edits do not extend retention." Style="{StaticResource Hint}"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Find a saved record" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <ComboBox Header="Record type" SelectedIndex="{Binding KindIndex, Mode=TwoWay}" AutomationProperties.AutomationId="PersonalKind" MinWidth="220"><ComboBoxItem Content="Conversation history"/><ComboBoxItem Content="Personal notes"/></ComboBox>
+   <TextBox Header="Search title and content on this device" Text="{Binding Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.AutomationId="PersonalQuery"/>
+   <Button Content="Search local records" Click="Search_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalSearch"/>
+   <ListView ItemsSource="{Binding Matches}" SelectionChanged="Record_SelectionChanged" Height="170" SelectionMode="Single" AutomationProperties.Name="Saved local records" AutomationProperties.AutomationId="PersonalMatches"><ListView.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap"/></DataTemplate></ListView.ItemTemplate></ListView>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Record details" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="{Binding SelectionLabel}" Style="{StaticResource Hint}"/>
+   <Button Content="New note" Click="New_Click" AutomationProperties.AutomationId="PersonalNew"/>
+   <TextBox Header="Title (up to 120 characters)" Text="{Binding Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsHistory}" MaxLength="120" AutomationProperties.AutomationId="PersonalTitle"/>
+   <TextBox Header="Content (personal notes: up to 8,000 characters)" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsHistory}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" MaxHeight="300" MaxLength="147104" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="PersonalText"/>
+   <TextBlock Text="History is read-only. Notes are saved only with Save note. Moving a record to chat creates a draft for your review; only Send submits it to your configured provider. Leaving this page clears displayed records and unsaved edits." Style="{StaticResource Hint}"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Save note" Click="Save_Click" IsEnabled="{Binding CanSave}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="PersonalSave"/><Button Content="Move reference to chat draft" Click="Use_Click" IsEnabled="{Binding CanUse}" AutomationProperties.AutomationId="PersonalUse"/></StackPanel>
+   <Button Content="Delete selected record" Click="Delete_Click" IsEnabled="{Binding CanDelete}" AutomationProperties.AutomationId="PersonalDelete"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel Spacing="12">
+   <TextBlock Text="Export or delete" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="These actions apply to the selected record type, not both. Exports are readable, unencrypted JSON. Local deletion does not erase exports, backups, provider copies or guarantee secure disk erasure." Style="{StaticResource Hint}"/>
+   <Button Content="Export selected record type..." Click="Export_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalExport"/>
+   <Button Content="Delete all of selected record type..." Click="Clear_Click" IsEnabled="{Binding IsReady}" AutomationProperties.AutomationId="PersonalClear"/>
+  </StackPanel></Border>
+ </StackPanel>
+</UserControl>

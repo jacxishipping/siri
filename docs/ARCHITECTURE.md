@@ -22,6 +22,7 @@ Future execution: understand -> typed plan -> schema validation -> policy/approv
 | Core | Preferences, state/results, interfaces | BCL only |
 | Infrastructure | Atomic JSON preferences, SQLite migrations/events, bounded logging | Core, Microsoft.Data.Sqlite, logging |
 | Windows | Notification icon, global hotkey, OS/audio discovery | Core, Win32/WinRT |
+| AutomationHost | On-demand, isolated MTA UI Automation pattern access; no product window | Core, WindowsDesktop UIA/Win32 |
 | AI (Phase 2) | Provider adapters, SSE streaming, tool proposals | Core, never Windows execution |
 | Security (Phase 2/4) | Credential vault, policy, approval tokens | Core, native credential APIs |
 | Speech / Audio (Phase 3) | Separate wake-word, ASR, TTS, capture/VAD/playback | Core, worker threads |
@@ -41,7 +42,7 @@ Use a per-user Local named mutex plus activation event for one instance. Second 
 
 Default directory: `%LOCALAPPDATA%/JXAssistant`. Tests/smoke use an explicit isolated override. JSON stores nonsecret preferences only, validates enums and invariants, serializes operations and writes via same-directory temporary file/atomic replacement. Preserve malformed configuration as a timestamped corrupt file and visibly report recovery. Do not silently reset valid files after a permissions/I/O error.
 
-SQLite uses parameterized SQL, WAL, foreign keys, busy timeout, transactional schema migration, schema-version rejection, cancellation, bounded retention and minimal opt-in lifecycle events. No conversations or personal memory in Phase 1. History can be disabled/deleted. Local JSON/SQLite are not encrypted; Windows account ACLs are the current boundary, not protection against administrators.
+SQLite uses parameterized SQL, WAL, foreign keys, busy timeout, transactional schema migration, schema-version rejection, cancellation, bounded retention and minimal opt-in lifecycle events. No conversations or personal memory in Phase 1. History can be disabled/deleted. Local JSON and diagnostic SQLite are not encrypted. The later personal repository protects content payloads with current-user DPAPI, but metadata/settings remain plaintext; neither is a boundary against administrators or same-user malware.
 
 Structured ILoggerProvider uses a bounded background queue, daily/size rotation and retention. Log fixed operational messages, event IDs and exception type/HResult only; never exception messages/objects, user prompts, file contents, credentials, headers or settings bodies. Logging is distinct from opt-in diagnostic database history. Foundation initialization and preferences make no network requests. The conversation increment contacts only a saved, explicitly consented provider on Send.
 
@@ -75,6 +76,24 @@ Future AI tools must declare input/output schemas, capability/permission, timeou
 ## Local screen increment
 
 `IScreenService`/`ScreenFrame`/`OcrPixels` define bounded, owned local image data. `WindowsScreenService` implements one-shot picker-mediated WGC and installed-language Windows OCR. `ScreenViewModel` and `ScreenView` form an independent default-off workspace with explicit source/language actions, deadlines, expiry, Stop and late-result suppression; DI performs no startup capture/OCR probe. No chat schema, model-context, command broker or planner consumes this data. Production entry always uses the OS picker; an internal friend-assembly seam supports only disposable own-process native tests. Backend capture/OCR and consent-only UI evidence do not prove picker approval. UIA/multistep/model-vision work remains unfinished. See SCREEN_TOOLS.md.
+
+## Consented desktop-task increment
+
+Core/Automation owns immutable native identities, typed manual plans, session permissions and the one-use bounded runner. UiAutomationViewModel/View provides a separate default-off workbench with explicit process/window/control selection and exact native confirmation; it never imports app/OCR/model text into an action plan. WindowsUiAutomation independently checks permission versions and supervises fresh job-limited MTA AutomationHost processes over bounded private JSON. The WinUI shell does not load the helper's WPF UIA assemblies; the worker is not a sandbox against same-user malware or an elevation path.
+
+Only supported writable Edit/ValuePattern and InvokePattern with an independent exact Name postcondition are implemented. Pause/Resume/Stop, focus handling, uncertain outcomes and cleanup preserve already completed effects, with no automatic retry or rollback. Build/publish copy the entire on-demand helper beneath AutomationHost; publication explicitly includes the app PRI/loose XBF files, which actual startup requires. A build-only/private project reference avoids leaking helper apphosts into the primary publish root. See DESKTOP_TASKS.md for deadlines, data reads, evidence and unimplemented coverage/recovery.
+
+## Opt-in personal-data increment
+
+Core `Memory` defines bounded personal-record/consent/history-ticket/export contracts. Infrastructure `SqlitePersonalStore` uses a separate versioned `personal.db`, serialized worker-thread operations, parameterized SQL, transactions, busy timeout, secure-delete requests and DELETE journaling (distinct from the diagnostic database's WAL). No encrypted-content fallback or automatic corrupt/newer-schema replacement is used. Consent flags and retention persist; immediate in-process revocation plus commit-time ticket checks prevent late history resurrection. `ProtectedPersonalCodec` chunks JSON within the existing DPAPI protector's size contract and binds each chunk to its identity/kind/position. This is protected payload storage, not whole-database encryption or anti-rollback protection.
+
+The WinUI `PersonalViewModel`/view owns local search, manual notes/revisions, read-only history, delete/disable/retention and explicit plaintext export. A one-minute UI timer attempts retention while idle; launch and data access also prune. There is no closed-app service. `ConversationViewModel` captures consent before provider dispatch and separately reports persistence failures without relabeling a complete provider answer incomplete. Neither notes nor saved history automatically enter provider context. The explicit reference action refuses to replace an occupied composer and never sends. Native export uses an owned Windows App SDK picker and an independently guarded file writer; picker save acceptance remains open. Reminders/routines/proactive behavior are not yet implemented. See MEMORY_AND_HISTORY.md.
+
+## Consented reminder increment
+
+Core.Reminders defines validated local-zone schedules, immutable records/revisions, independent consent options, notification leases and ReminderService. Infrastructure.Reminders owns the separate serialized protected SQLite repository; it advances schedules and commits a durable Pending occurrence before external notification dispatch. Recovery marks an unfinished claim Uncertain instead of replaying it. The app's WindowsReminderNotifications adapter uses the Windows App SDK notification manager/builder only after explicit native-alert consent; keeping this adapter with the App SDK host avoids a fake cross-platform fallback. Default generic text and optional readable excerpts have different disclosure boundaries.
+
+ReminderViewModel and the native view provide expiring exact review, revision-bound CRUD/snooze/dismiss, persistent privacy-failure warnings and navigation clearing. Background service events are marshalled through the window DispatcherQueue and refresh metadata/counts only, not unsaved editor/list content. Startup restores saved consent, and shutdown cancels/awaits scheduler/view-model work before service disposal. The global due InfoBar does not automatically activate the window. Runtime is open-app/tray only; closed-app background scheduling, routine planning/execution, broader proactive providers and standard-user notification/Windows 11 acceptance remain separate unfinished architecture/release gates. See REMINDERS.md.
 
 ## Verification gates and risks
 

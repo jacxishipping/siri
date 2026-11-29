@@ -18,7 +18,7 @@
         <Setter Property="TextWrapping" Value="Wrap" />
       </Style>
     </Grid.Resources>
-    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid x:Name="TitleBar" Background="Transparent" Padding="20,0,160,0">
       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
         <Border Width="24" Height="24" CornerRadius="7" Background="#315EE7"><TextBlock Text="JX" FontSize="11" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
@@ -35,6 +35,8 @@
         <NavigationViewItem x:Name="CommandsNav" Content="Windows commands" Tag="commands" AutomationProperties.AutomationId="CommandsNavigation" ToolTipService.ToolTip="Windows commands"><NavigationViewItem.Icon><SymbolIcon Symbol="Permissions"/></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="ScreenNav" Content="Screen tools" Tag="screen" AutomationProperties.AutomationId="ScreenNavigation" ToolTipService.ToolTip="Screen tools"><NavigationViewItem.Icon><SymbolIcon Symbol="Pictures"/></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="DesktopNav" Content="Desktop tasks" Tag="desktop" AutomationProperties.AutomationId="DesktopNavigation" ToolTipService.ToolTip="Desktop tasks"><NavigationViewItem.Icon><SymbolIcon Symbol="Edit"/></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="PersonalNav" Content="Memory &amp; history" Tag="personal" AutomationProperties.AutomationId="PersonalNavigation" ToolTipService.ToolTip="Memory and history"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="RemindersNav" Content="Reminders" Tag="reminders" AutomationProperties.AutomationId="ReminderNavigation" ToolTipService.ToolTip="Reminders"><NavigationViewItem.Icon><SymbolIcon Symbol="Clock"/></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="SettingsNav" AutomationProperties.AutomationId="SettingsNavigation" Content="Settings" Tag="settings" ToolTipService.ToolTip="Settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="DiagnosticsNav" Content="Diagnostics" Tag="diagnostics" ToolTipService.ToolTip="Diagnostics"><NavigationViewItem.Icon><SymbolIcon Symbol="Repair" /></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
@@ -61,14 +63,16 @@
             <Grid ColumnSpacing="16">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE950;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="On this computer" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding OperatingSystem}" TextWrapping="Wrap"/><TextBlock Text="{Binding Runtime}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding DatabaseStatus}" Style="{StaticResource Muted}"/></StackPanel></Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE72E;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="Private by default" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Microphone access is off by default and requires session consent. No screen capture. AI requests require endpoint opt-in and explicit Send." TextWrapping="Wrap"/><TextBlock Text="Conversations remain in memory for the current session. Personal memory is not implemented. Minimal diagnostic history is opt-in." Style="{StaticResource Muted}"/></StackPanel></Border>
+              <Border Grid.Column="1" Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE72E;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="Private by default" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Microphone and screen tools require separate consent. AI requests require endpoint opt-in and explicit Send. Saving personal content is off by default." TextWrapping="Wrap"/><TextBlock Text="Local conversation history and personal notes are separate opt-ins in Memory &amp; history. Content is protected for this Windows user; retention and deletion controls apply. Diagnostic history is a different opt-in." Style="{StaticResource Muted}"/></StackPanel></Border>
             </Grid>
-            <Border Style="{StaticResource Card}"><StackPanel Spacing="14"><TextBlock Text="Capability availability" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Implemented  ·  Native window, preferences, SQLite diagnostics" TextWrapping="Wrap"/><TextBlock Text="{Binding IntegrationStatus}" Style="{StaticResource Muted}"/><TextBlock Text="Available  ·  Four chat protocols, opt-in desktop speech and manually approved Windows commands" Style="{StaticResource Muted}"/><TextBlock Text="Not implemented  ·  Wake word, acoustic barge-in, AI-run actions, screen understanding, memory and routines" Style="{StaticResource Muted}"/><TextBlock Text="No autonomous tasks run in this increment. Conversation content is not persisted by JX." Style="{StaticResource Muted}"/></StackPanel></Border>
+            <Border Style="{StaticResource Card}"><StackPanel Spacing="14"><TextBlock Text="Capability availability" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Implemented  ·  Native window, preferences, SQLite diagnostics" TextWrapping="Wrap"/><TextBlock Text="{Binding IntegrationStatus}" Style="{StaticResource Muted}"/><TextBlock Text="Available  ·  Four chat protocols, opt-in desktop speech and manually approved Windows commands" Style="{StaticResource Muted}"/><TextBlock Text="Not implemented  ·  Wake word, acoustic barge-in, AI-run actions, model-based screen understanding and routines" Style="{StaticResource Muted}"/><TextBlock Text="No autonomous tasks run in this increment. Completed conversation turns are saved only when local history consent is enabled before sending." Style="{StaticResource Muted}"/></StackPanel></Border>
           </StackPanel>
           <views:ConversationView x:Name="ConversationPage" Visibility="Collapsed" />
           <views:CommandsView x:Name="CommandsPage" Visibility="Collapsed" />
           <views:ScreenView x:Name="ScreenPage" Visibility="Collapsed" />
           <views:UiAutomationView x:Name="DesktopPage" Visibility="Collapsed" />
+          <views:PersonalView x:Name="PersonalPage" Visibility="Collapsed" />
+          <views:ReminderView x:Name="ReminderPage" Visibility="Collapsed" />
           <StackPanel x:Name="SettingsPage" Visibility="Collapsed" Spacing="20">
             <StackPanel Spacing="6"><TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Only operational settings are shown. Changes take effect when saved." Style="{StaticResource Muted}"/></StackPanel>
             <Border Style="{StaticResource Card}"><StackPanel Spacing="18">
@@ -132,5 +136,6 @@
         <Button Content="Stop desktop tasks" Click="StopDesktop_Click" AutomationProperties.AutomationId="GlobalDesktopStop"/>
       </StackPanel>
     </StackPanel>
+    <InfoBar x:Name="ReminderAttention" Grid.Row="3" Margin="80,0,32,12" IsOpen="{Binding HasDue}" IsClosable="False" Severity="Informational" Title="Reminders need attention" Message="{Binding DueSummary}" AutomationProperties.AutomationId="ReminderAttention"><InfoBar.ActionButton><Button Content="Review reminders" Click="OpenReminders_Click" AutomationProperties.AutomationId="ReminderOpenDue"/></InfoBar.ActionButton></InfoBar>
   </Grid>
 </Window>

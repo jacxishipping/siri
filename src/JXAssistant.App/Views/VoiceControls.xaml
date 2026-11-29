@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Expander x:Name="VoiceExpander" Header="Voice and microphone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Collapsed="Voice_Collapsed" AutomationProperties.AutomationId="VoiceExpander">
     <StackPanel Spacing="12">
-      <TextBlock Text="Uses installed Windows desktop speech engines. Audio stays in memory; review the transcript before sending text to your AI provider. No wake word or background listening is enabled." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <TextBlock Text="Uses installed Windows desktop speech engines. Audio stays in memory; review the transcript before sending text to your AI provider. No wake word or background listening is enabled. Reviewed transcripts become ordinary chat text when you add and send them; enabled local chat history can then save that completed turn." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
       <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="VoiceStatus" AutomationProperties.LiveSetting="Polite"/>
       <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="VoiceInventoryNotice"/>
       <Button Content="Refresh devices and speech engines" Click="Refresh_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="VoiceRefresh"/>
