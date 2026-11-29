@@ -130,7 +130,7 @@ public sealed partial class CommandsViewModel
         if (busy) { StopTaskPlan(); return; }
         var previous = taskPlan; taskPlan = null; taskPlanStep = null; taskPlanStopReason = "";
         taskPlanRegistration.Dispose(); taskPlanRegistration = default;
-        previous?.Dispose(); DiscardImportedSuggestion(); Cancel(); ResetSuggestionInputs(); NotifySuggestionInputs(); ClearOutput(); NotifyTaskPlan();
+        DiscardImportedSuggestion(); previous?.Dispose(); Cancel(); ResetSuggestionInputs(); NotifySuggestionInputs(); ClearOutput(); NotifyTaskPlan();
         Status = "AI plan discarded and copied inputs cleared. Prior effects are not undone. Enter new manual inputs or request a fresh AI plan.";
     }
     public void DiscardAiDraftAndPlan() { if (HasTaskPlan) DiscardTaskPlan(); else DiscardImportedSuggestion(); }

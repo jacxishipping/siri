@@ -47,7 +47,7 @@ $data=Join-Path $testRoot 'data'; $null=New-Item -ItemType Directory -Path $data
 @{Theme=$Theme;TrayEnabled=$false;CloseToTray=$false;ShortcutEnabled=$false;DiagnosticHistoryEnabled=$false;RetentionDays=14} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $data 'settings.json') -Encoding UTF8
 $script:process=$null; $script:handle=[IntPtr]::Zero; $script:ui=$null
 $checks=New-Object 'Collections.Generic.List[string]'
-$report=[ordered]@{Success=$false;Theme=$Theme;EvidenceDirectory=$testRoot;Checks=@();NativeExitCode=$null;Limitation='Own-window default-off controls only. No microphone, speaker, network provider, wake-word, physical AEC/noise, Windows 11 hardware or Narrator acceptance.';Error=$null}
+$report=[ordered]@{Success=$false;Theme=$Theme;EvidenceDirectory=$testRoot;Checks=@();NativeExitCode=$null;Limitation='Own-window default-off controls only. No microphone, speaker, live wake session, network provider, physical AEC/noise, Windows 11 hardware or Narrator acceptance.';Error=$null}
 function Wait-Until([scriptblock]$Condition,[string]$Failure,[int]$Timeout=10000){
  $watch=[Diagnostics.Stopwatch]::StartNew()
  do {if($script:process -and $script:process.HasExited){throw 'Owned app exited before QA finished.'};if(& $Condition){return};Start-Sleep -Milliseconds 60}while($watch.ElapsedMilliseconds -lt $Timeout)
@@ -108,21 +108,38 @@ try {
  ([Windows.Automation.SelectionItemPattern](Find-Id 'ConversationNavigation').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)).Select()
  $expander=[Windows.Automation.ExpandCollapsePattern](Find-Id 'VoiceExpander').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
  $expander.Expand()
- Wait-Until {(Find-Id 'VoiceStatus').Current.Name -like 'Inventory refreshed*'} 'Voice inventory did not finish.'
+ try {Wait-Until {(Find-Id 'VoiceStatus').Current.Name -like 'Inventory refreshed*'} 'Voice inventory did not finish.'}
+ catch {
+  $voiceStatus='unavailable';try{$voiceStatus=(Find-Id 'VoiceStatus').Current.Name}catch{}
+  try{Capture-Window 'voice-inventory-timeout.png'}catch{}
+  throw ('Voice inventory did not finish. Visible status: '+$voiceStatus)
+ }
  $selection=[Windows.Automation.SelectionPattern](Find-Id 'VoiceMicrophone').GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern)
  if($selection.Current.GetSelection().Count -ne 0){throw 'A microphone was selected without an explicit selection.'}
  $microphoneConsent=[Windows.Automation.TogglePattern](Find-Id 'VoiceMicrophoneConsent').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
  $speechConsent=[Windows.Automation.TogglePattern](Find-Id 'VoiceSpeechConsent').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
  if($microphoneConsent.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off -or $speechConsent.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off){throw 'Voice permissions were not off by default.'}
- $checks.Add('No microphone selection; microphone and playback permissions default off.')
+ $wakeConsent=[Windows.Automation.TogglePattern](Find-Id 'WakeWordConsent').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+ $modelConsent=[Windows.Automation.TogglePattern](Find-Id 'WakeModelTermsConsent').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+ if($wakeConsent.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off -or $modelConsent.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off){throw 'Wake/model permissions were not off by default.'}
+ if((Find-Id 'WakeWordStart').Current.IsEnabled -or (Find-Id 'WakeModelInspect').Current.IsEnabled){throw 'Wake actions enabled without model path/verification.'}
+ $checks.Add('No microphone selection; mic, wake, model-use and playback permissions default off.')
  foreach($id in @('VoiceAutoStart','VoiceStart','VoiceHold','VoiceFinish','VoiceStop')){if((Find-Id $id).Current.IsEnabled){throw ('Voice action enabled before consent/selection: '+$id)}}
- $checks.Add('Manual and automatic capture are disabled; Finish/Stop are idle.')
+ foreach($id in @('WakeWordStart')){if((Find-Id $id).Current.IsEnabled){throw 'Wake activation was enabled without explicit verification/consent.'}}
+ $checks.Add('Manual, automatic and wake capture are disabled; Finish/Stop are idle.')
  $auto=Find-Id 'VoiceAutoStart'
  if($auto.Current.ControlType -ne [Windows.Automation.ControlType]::Button -or $auto.Current.HelpText -notlike '*not wake-word*' -or $auto.Current.HelpText -notlike '*30-second*'){throw 'Automatic capture lacks native button semantics or truthful help text.'}
  $disclosure=(Find-Id 'VoiceAutoDisclosure').Current.Name
  foreach($text in @('1.2-second','8 seconds','30-second','no automatic Send','wake-word','duplex')){if($disclosure -notlike ('*'+$text+'*')){throw ('Missing automatic capture disclosure: '+$text)}}
  if((Find-Id 'VoiceProcessingNotice').Current.Name -notlike '*quality depend*'){throw 'Processing notice implies unverified effects.'}
- $checks.Add('One-utterance button exposes bounds and no wake-word, auto-Send or duplex claims.')
+ $checks.Add('One-utterance button exposes bounds and no auto-Send or duplex claims.')
+ $null=Reveal-Id 'WakeWordConsent';$wakeConsent.Toggle();Wait-Until {$wakeConsent.Current.ToggleState -eq [Windows.Automation.ToggleState]::On} 'Wake-session consent did not change.'
+ if((Find-Id 'WakeWordStart').Current.IsEnabled){throw 'Wake-session permission alone enabled unreviewed model capture.'}
+ $wakeConsent.Toggle();Wait-Until {$wakeConsent.Current.ToggleState -eq [Windows.Automation.ToggleState]::Off} 'Wake-session consent did not return off.'
+ $null=Reveal-Id 'WakeModelTermsConsent';$modelConsent.Toggle();Wait-Until {$modelConsent.Current.ToggleState -eq [Windows.Automation.ToggleState]::On} 'Model-use consent did not change.'
+ if((Find-Id 'WakeWordStart').Current.IsEnabled){throw 'Model-use acknowledgment alone enabled unreviewed/unselected capture.'}
+ $modelConsent.Toggle();Wait-Until {$modelConsent.Current.ToggleState -eq [Windows.Automation.ToggleState]::Off} 'Model-use consent did not return off.'
+ $checks.Add('Separate wake/model acknowledgments alone never enable capture or start a microphone.')
  $null=Reveal-Id 'VoiceMicrophoneConsent';$microphoneConsent.Toggle()
  Wait-Until {$microphoneConsent.Current.ToggleState -eq [Windows.Automation.ToggleState]::On} 'Session permission toggle did not change.'
  if((Find-Id 'VoiceAutoStart').Current.IsEnabled -or (Find-Id 'VoiceStart').Current.IsEnabled -or (Find-Id 'VoiceHold').Current.IsEnabled){throw 'Consent alone allowed recording without a selected microphone.'}
@@ -130,6 +147,7 @@ try {
  $checks.Add('Microphone consent alone never opens or enables an unselected microphone.')
  Capture-Window 'voice-selection.png'
  $null=Reveal-Id 'VoiceAutoStart';Capture-Window 'voice-one-utterance.png'
+ $null=Reveal-Id 'WakeModelDirectory';Capture-Window 'voice-wake-controls.png'
  if((Find-Id 'GlobalVoiceStatus').Current.Name -ne 'Microphone off'){throw 'Global microphone indicator was not off.'}
  $checks.Add('Global activity indicator remains off; exact owned-window screenshots captured.')
  $expander.Collapse();Start-Sleep -Milliseconds 100

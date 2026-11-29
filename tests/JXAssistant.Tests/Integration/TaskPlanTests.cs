@@ -295,4 +295,54 @@ public sealed class TaskPlanTests
             model.VolumePercent = 31; Assert.False(model.CanPreview); Assert.False(model.CanApprove); Assert.Empty(native.Executed);
         }
     }
+
+    private sealed class QueuedPlanContext : SynchronizationContext
+    {
+        private readonly Queue<Action> pending = new();
+        public int Count => pending.Count;
+        public override void Post(SendOrPostCallback callback, object? state) => pending.Enqueue(() => callback(state));
+        public void Drain() { while (pending.TryDequeue(out var callback)) callback(); }
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task OwnedPlanDiscardAndDisposalDoNotQueueObsoleteChildCleanup(bool dispose)
+    {
+        var permissions = Permissions(); var native = new Native(); using var broker = new CommandBroker(permissions, native);
+        var context = new QueuedPlanContext(); var previous = SynchronizationContext.Current;
+        CommandsViewModel model;
+        try { SynchronizationContext.SetSynchronizationContext(context); model = new(permissions, broker, native); }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        using (model)
+        {
+            await model.ImportTaskPlanAsync(Source(permissions)); await model.ReviewNextPlanStepAsync();
+            await model.PrepareAsync(CancellationToken.None); Assert.NotNull(model.Preview);
+            if (dispose) model.Dispose(); else model.DiscardTaskPlan();
+            Assert.Equal(0, context.Count); Assert.False(model.HasTaskPlan); Assert.False(model.HasImportedSuggestion);
+            Assert.Null(model.Preview); Assert.Empty(native.Executed); context.Drain();
+            Assert.False(model.CanApprove); Assert.Null(model.Preview);
+        }
+    }
+
+    [Fact] public async Task QueuedExternalOldRevocationCannotClearAReplacementApproval()
+    {
+        var permissions = Permissions(); permissions.SetAllowed(CommandCapability.Audio, true);
+        var native = new Native(); using var broker = new CommandBroker(permissions, native);
+        using var source = new CancellationTokenSource(); var context = new QueuedPlanContext(); var previous = SynchronizationContext.Current;
+        CommandsViewModel model;
+        try { SynchronizationContext.SetSynchronizationContext(context); model = new(permissions, broker, native); }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        using (model)
+        {
+            await model.ImportTaskPlanAsync(Source(permissions, token: source.Token)); await model.ReviewNextPlanStepAsync();
+            await model.PrepareAsync(CancellationToken.None); var old = model.Preview!.Id;
+            source.Cancel(); Assert.True(context.Count > 0); Assert.False(model.CanApprove); Assert.False(model.CanPreview);
+            await model.ExecuteApprovedAsync(old, CancellationToken.None); Assert.Empty(native.Executed);
+            model.DiscardTaskPlan();
+            await model.ImportTaskPlanAsync(Source(permissions, new("Replacement audio", [new VolumeCommandDraft(30)])));
+            await model.ReviewNextPlanStepAsync(); model.SelectedAudio = model.AudioOutputs[0];
+            await model.PrepareAsync(CancellationToken.None); var replacement = model.Preview; Assert.NotNull(replacement);
+            context.Drain(); Assert.Same(replacement, model.Preview); Assert.True(model.CanApprove); Assert.True(model.CanPreview);
+            Assert.True(model.HasImportedSuggestion); Assert.False(model.CanCaptureRoutineAction); Assert.Empty(native.Executed);
+        }
+    }
 }

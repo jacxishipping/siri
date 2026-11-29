@@ -4,10 +4,10 @@ public sealed record VoiceChoice(string Id, string Name);
 public sealed record VoiceInventory(IReadOnlyList<VoiceChoice> Microphones, IReadOnlyList<VoiceChoice> Recognizers,
     IReadOnlyList<VoiceChoice> Voices, string Notice, bool DeviceNotificationsAvailable = false);
 public sealed record VoiceDeviceChange(string DeviceId, bool Available, long Sequence);
-public enum VoiceStage { Idle, Inspecting, Starting, Capturing, Recognizing, Speaking, Calibrating }
+public enum VoiceStage { Idle, Inspecting, Starting, Capturing, Recognizing, Speaking, Calibrating, WakeListening }
 public sealed record VoiceUpdate(VoiceStage Stage, string PartialText = "", bool ConfirmedSpeech = false,
     VoiceProcessing Processing = VoiceProcessing.Unspecified, VoiceEndpointReason Endpoint = VoiceEndpointReason.None);
-public enum VoiceFailure { PermissionDenied, DeviceUnavailable, RecognitionUnavailable, SpeechUnavailable, NoSpeech, InputLimit, Busy, Failed, AudioOverrun, ProcessingUnavailable }
+public enum VoiceFailure { PermissionDenied, DeviceUnavailable, RecognitionUnavailable, SpeechUnavailable, NoSpeech, InputLimit, Busy, Failed, AudioOverrun, ProcessingUnavailable, WakeModelUnavailable, WakePhraseUnsupported }
 public sealed class VoiceException(VoiceFailure failure) : Exception("The voice operation did not complete.")
 {
     public VoiceFailure Failure { get; } = failure;

@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 $executable = Join-Path $root "src\JXAssistant.App\bin\x64\$Configuration\net11.0-windows10.0.26100.0\win-x64\JXAssistant.App.exe"
 if ($ApplicationDirectory) { $executable = Join-Path ([IO.Path]::GetFullPath($ApplicationDirectory)) 'JXAssistant.App.exe' }
 $applicationRoot = Split-Path $executable -Parent
-foreach ($relative in @('JXAssistant.App.pri','MainWindow.xbf','Views\UiAutomationView.xbf','AutomationHost\JXAssistant.AutomationHost.exe')) {
+foreach ($relative in @('sherpa-onnx.dll','sherpa-onnx-c-api.dll','onnxruntime.dll','JXAssistant.App.pri','MainWindow.xbf','Views\UiAutomationView.xbf','AutomationHost\JXAssistant.AutomationHost.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $applicationRoot $relative))) { throw ('Required native resource/helper is missing; build or republish the whole application: ' + $relative) }
 }
 if (-not (Test-Path -LiteralPath $executable)) { throw 'Build the application first.' }

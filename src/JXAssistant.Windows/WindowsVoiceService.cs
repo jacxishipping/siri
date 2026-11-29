@@ -11,7 +11,7 @@ using NAudio.Wave;
 namespace JXAssistant.Windows;
 
 [SupportedOSPlatform("windows10.0.22000")]
-public sealed class WindowsVoiceService : IVoiceService, IDisposable
+public sealed partial class WindowsVoiceService : IVoiceService, IDisposable
 {
     private const int MaximumAudioBytes = 16000 * 2 * 30;
     private readonly SemaphoreSlim operation = new(1, 1);

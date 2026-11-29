@@ -38,6 +38,8 @@ public sealed partial class VoiceControls : UserControl
     public void Suspend() { pointerId = null; heldKey = null; model?.Cancel(); }
     private void Voice_Collapsed(Expander sender, ExpanderCollapsedEventArgs args) => Suspend();
     private async void Refresh_Click(object sender, RoutedEventArgs args) { if (model is not null) await model.RefreshAsync(lifetime); }
+    private async void InspectWake_Click(object sender, RoutedEventArgs args) { if (model is not null) await model.InspectWakeWordModelAsync(lifetime); }
+    private async void WakeStart_Click(object sender, RoutedEventArgs args) { if (model is not null) await model.StartWakeListeningAsync(lifetime); }
     private async void Start_Click(object sender, RoutedEventArgs args) { if (model is not null) await model.StartRecordingAsync(lifetime); }
     private async void Utterance_Click(object sender, RoutedEventArgs args) { if (model is not null) await model.StartUtteranceAsync(lifetime); }
     private void Finish_Click(object sender, RoutedEventArgs args) => model?.FinishRecording();

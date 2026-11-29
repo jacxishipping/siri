@@ -12,9 +12,17 @@
 
 Native input requires an interactive input desktop and may be rejected by Windows/UIPI/remote-session conditions. The test reports failures rather than bypassing these boundaries. An earlier foundation Release run passed, but the current voice regression run stopped when SendInput inserted 0 events with Win32Error 5. This is a current incomplete lifecycle run, not a pass; do not bypass the input boundary or infer Windows 11 repeatability.
 
+## Task-plan revocation-order regression (2026-11-29)
+
+A deterministic delayed old-callback fixture reproduces replacement-plan input loss before the fix: .artifacts/tests/task-plan-revocation-red.trx fails its CanPreview assertion while the replacement plan is still Reviewing. Discard/disposal formerly cancelled the parent while its child suggestion callback remained registered. They now detach the owned child before parent disposal. Four new lifecycle cases cover that delayed callback, no spurious discard/dispose posts and stale external revocation not clearing a fresh replacement approval. Independent cancellation/source/expiry/input/approval guards are preserved; no fixture dispatches a native command.
+
+Focused .artifacts/tests/task-plan-revocation-focused.trx passes 5/5, including the original failed case. The latest full .artifacts/tests/task-plan-revocation-regression.trx passes **960/960, zero failed/skipped**, with normal parallel execution settings. Earlier failed/isolated reports below remain historical evidence, not overwritten or substituted. A green regression is not native Windows 11 or independent security acceptance.
+
+Full-graph locked restore/publication of .artifacts/tpr/096f8867/app succeeds and verifies 14 native manifest files. Published-app smoke .artifacts/smoke/39312c6ec1bf487cab64d51d09368d4f/report.json passes actual HWND/database initialization and normal exit. No completed startup/import/export approval was replayed. Native AI-plan foreground handoff remains open; this elevated Server-host smoke does not establish real sign-in, physical microphone, authorized real-provider or Windows 11 acceptance. See AI_TASK_PLANS.md for the exact root cause and retained red evidence.
+
 ## Explicit sign-in startup evidence (2026-11-29)
 
-All 58 startup cases pass in .artifacts/tests/startup-regression.trx. The **latest full regression is not clean: 955 passed / 956 total, one failed, zero skipped**. TaskPlanTests.MissingExactApplicationTargetAndChangedAudioValuesCannotExecute fails its CanPreview assertion at line 236. The single isolated rerun passes, but does not establish a fix. Do not substitute that isolated pass for a successful full suite or disable guards/parallelism to conceal the report. Earlier milestone totals below are historical, not a claim that this regression is clean.
+At the startup milestone, all 58 startup cases passed in .artifacts/tests/startup-regression.trx, but its full regression was **955 passed / 956 total, one failed, zero skipped**. TaskPlanTests.MissingExactApplicationTargetAndChangedAudioValuesCannotExecute failed its CanPreview assertion at line 236. Its single isolated pass did not establish a fix. The later deterministic reproducer, revocation-order fix and current 960/960 full regression are documented above; the older failed report remains retained. No guards or parallelism were disabled to conceal it.
 
 The initial focused 54/55 report retains one test assertion-order mistake, subsequently corrected without changing cancellation semantics. Only the corrected case and three new exact-returned-target negatives were rerun (4/4); the later full run passes all 58 startup cases. Coverage includes immutable review expiry/replay/revocation, stale/conflicting entries, exact target readback, bounded malformed registry decoding, actual Windows command-line parsing, cancellation versus uncertain effects and concurrency. Unit registration stores are isolated fakes.
 
@@ -42,7 +50,7 @@ Additional tests exercise the live PCM ring buffer, complete-vs-temporary-read s
 
 View-model tests cover intentional playback interruption with no input/output overlap, release/Stop/lifetime cancellation/consent loss during delayed playback cleanup, pending-work shutdown barriers, live-preview review boundaries, late-stage progress, audio overrun, selected/unrelated device changes, explicit reconnect recovery, rapid-reconnect loss handling and notification unsubscription. These fake-service tests do not prove physical audio behavior.
 
-See `VOICE_ENGINE.md` for manual/explicit automatic-endpoint limits and the still-open dedicated wake-word/robust acoustic VAD/echo/noise/barge-in/neural/streaming-playback requirements.
+See `VOICE_ENGINE.md` and `WAKE_WORDS.md` for experimental wake coverage and limits. Synthetic tests exercise pinned inference, mocked selected-engine handoff, cancellation and simulated device loss. Physical false-wake/CPU/power, sleep/resume, Windows 11 privacy and actual dictation-engine transmission remain unverified; robust VAD/echo/noise/barge-in/neural/streaming playback remain open.
 
 ## Automatic speech endpoint increment evidence (2026-11-29)
 

@@ -41,7 +41,7 @@ Updated November 29, 2026.
 ## Live voice increment implemented (not full voice acceptance)
 
 - Session-only microphone and spoken-reply consent, explicit microphone selection, installed recognizer/language and voice/rate selection. Inventory does not start audio. No model/language pack is downloaded.
-- Selected-endpoint NAudio.Wasapi 3.3.0 shared PCM feeds live Microsoft System.Speech 11.0.0 dictation: 128,000-byte queue, 30-second/960,000-byte lifetime bound, provisional text, release finalization, abort/unblocking/clearing and fail-closed overrun. No wake word or background listening.
+- Selected-endpoint NAudio.Wasapi 3.3.0 shared PCM feeds live Microsoft System.Speech 11.0.0 dictation: 128,000-byte queue, 30-second/960,000-byte lifetime bound, provisional text, release finalization, abort/unblocking/clearing and fail-closed overrun. Experimental optional local wake-to-dictation is implemented; physical/background acceptance remains open.
 - Reviewed transcript appends without sending/overwriting the composer; only explicit Send reaches AI. Successful completed plain-text replies alone may be spoken; separate speech consent, limits and cancellation. Stop/navigation/deactivation invalidate even late automatic readback.
 - Global status/Stop outside scroll area; pointer release/cancel/capture-loss and handled keyboard event paths; accessible Start/Finish; shutdown awaits cleanup. Actual physical input/acoustic behavior is not yet certified.
 - Native endpoint state/add/remove/default notifications feed UI-safe recovery notices. Selected loss discards the turn and revokes selection/consent; reconnect/default changes never auto-select or record. Deliberate push-to-talk interruption awaits playback cleanup; releasing/canceling during that wait prevents late capture. Audio buffers are cleared best-effort, not promised secure erasure.
@@ -49,11 +49,18 @@ Updated November 29, 2026.
 
 ## Automatic speech endpoint increment (not hands-free completion)
 
-- Explicit Listen for one utterance: local energy calibration, automatic pause ending, 8-second no-speech timeout and 30-second hard cap. Finish remains available; Stop/consent/device/navigation/lifetime cancellation discard this turn. No wake-word activation, automatic rearm, Send or command execution.
+- Explicit Listen for one utterance: local energy calibration, automatic pause ending, 8-second no-speech timeout and 30-second hard cap. Finish remains available; Stop/consent/device/navigation/lifetime cancellation discard this turn. No automatic rearm, Send or command execution.
 - Automatic capture requests Windows communications processing; effect availability/AEC-reference control and actual acoustic effectiveness are kept distinct. No unprocessed automatic fallback or duplex capture/playback is claimed. Existing explicit push-to-talk is preserved.
 - Release build: zero warnings/errors. Full regression: .artifacts/tests/voice-endpoint-regression.trx, **700/700 passed**, 60 additional detector/lifecycle/native tests over the routine baseline. Real installed SAPI explicitly finalized generated in-memory speech at a detected pause; no microphone/speaker/provider was opened.
 - Final coherent published app passed six native consent/default-off/idle checks in each Light/Dark theme; 900x728 exact owned-window renders were inspected, app and worker exits zero. See docs/VOICE_ENGINE.md for final artifact/evidence paths and retained negative harness attempts.
 - This Windows Server host reports no active microphone. Actual communications-mode capture, acoustic endpoint/noise/echo quality, dedicated local KWS, natural interruption and Windows 11 hardware/accessibility acceptance remain open. The full seven-stage and eight-enhancement scope is not complete.
+
+## Optional local wake-word increment (experimental; physical acceptance open)
+
+- Dedicated CPU keyword spotting (sherpa-onnx 2.0.3), separate from Windows dictation. Only explicitly supplied local model directories are accepted; five required files are pinned by SHA-256 and rechecked before native load. No model weights are bundled or downloaded automatically. Review the publisher’s model terms before use; do not treat the app acknowledgment as a license grant.
+- “Hey JX” expands to English letter names; supported custom English phrases and experimental, uncalibrated sensitivity are available. Start requires verified model files, selected microphone/recognizer, microphone permission, wake-session permission and separate model-terms acknowledgment. These consents are not persisted.
+- One match starts one automatically endpointed utterance through the selected installed Windows dictation engine. Review remains mandatory; no auto-send, command execution, rearm or saved audio. The selected dictation engine’s own processing behavior may vary. Stop, navigation/deactivation, cancellation and microphone loss end the session; hard limit is 15 minutes.
+- `WakeWordTests` covers gating/revocation/device loss; `SherpaWakeWordNativeTests` covers pinned native inference with synthesized in-memory audio. `.artifacts/wake-eval/evaluation.json` records an earlier six-sample synthetic CPU evaluation (2/2 positives, 0/4 negatives). This does not measure physical false accepts, acoustics, CPU/power in production, Windows 11 permissions, or SAPI engine data handling. The current Server host has no active microphone.
 
 ## Manual Windows commands increment
 
@@ -90,9 +97,16 @@ Updated November 29, 2026.
 
 - Settings now exposes a separate default-off, exact reviewed current-user sign-in registration. Read-only inspection never installs or repairs an entry. The native disclosure defaults to Cancel; registration and removal each require a fresh immutable two-minute, single-use approval. Save preferences, AI tools, commands and routines cannot enable it.
 - The backend changes only the exact JXAssistant REG_SZ value under HKCU Software/Microsoft/Windows/CurrentVersion/Run, quotes the existing executable/data paths, rejects unsafe/reparse paths and conflicts, reinspects the reviewed snapshot and verifies registry readback. Different existing values are never replaced or removed. Cancellation is not rollback, and uncertain writes are not automatically retried. This launches the ordinary visible app, not a closed-app reminder service or automatic voice/AI workflow.
-- All 58 startup cases pass. The latest full regression is **955 passed / 956 total, one failed, zero skipped** (.artifacts/tests/startup-regression.trx). TaskPlanTests.MissingExactApplicationTargetAndChangedAudioValuesCannotExecute fails its CanPreview assertion at line 236 and passes once in isolation; the isolated pass does not establish a fix. This remains an open reliability/release gate.
+- At this startup milestone, all 58 startup cases passed but the full regression was **955 passed / 956 total, one failed, zero skipped** (.artifacts/tests/startup-regression.trx). TaskPlanTests.MissingExactApplicationTargetAndChangedAudioValuesCannotExecute failed its CanPreview assertion at line 236 and passed alone; that isolated pass did not establish a fix. The later revocation-order investigation below adds a deterministic reproducer and addresses the identified race; the original failed report remains retained.
 - Final coherent unsigned publication .artifacts/su/f07d4385/app verifies 14 required files. Owned native Dark registration/restart-inspection/removal passes six checks; Light defaults/disclosure-Cancel passes two without repeating registration. All app/worker exits are zero. Independent .artifacts/startup-native-audit.json verifies hashes and that the real current-user entry is absent afterward; no safety cleanup was needed.
 - Native evidence is from elevated Windows Server 2025, not standard-user Windows 11. Actual OS sign-in launch/policy, signed installation/update/uninstall integration and closed-app scheduling remain open. Full evidence and reproduction limits: docs/SIGN_IN_STARTUP.md. The full seven-stage objective is still unfinished.
+
+## Task-plan revocation-order fix (2026-11-29)
+
+- A new bounded, deterministic delayed-callback test fails before the fix: discarding a plan cancels its parent while its child suggestion callback is still registered, and that obsolete cleanup clears a newly imported audio plan. The original failed CanPreview assertion is reproduced as replacement input loss, not a need to relax approval guards.
+- Discard and disposal now unregister/clear the owned child before cancelling/disposing its parent. Existing external-revocation, source identity, exact-input matching, expiry, per-step preview/approval and cancellation-without-rollback rules remain intact. Four new cases cover the delayed old callback, discard/disposal leaving no queued cleanup and queued external revocation followed by a fresh replacement approval.
+- The deterministic pre-fix failure remains in .artifacts/tests/task-plan-revocation-red.trx. Focused five-case verification passes; the latest full .artifacts/tests/task-plan-revocation-regression.trx passes **960/960, zero failed/skipped**, without disabling parallelism. The original failed case passes unchanged; the previous 955/956 report is not overwritten.
+- Updated coherent unsigned native app .artifacts/tpr/096f8867/app verifies 14 manifest files. Owned native smoke .artifacts/smoke/39312c6ec1bf487cab64d51d09368d4f/report.json passes real HWND/database/native startup and ordinary exit. This is elevated Server-host smoke, not full plan approval/handoff, actual sign-in, physical voice or Windows 11 acceptance. See docs/AI_TASK_PLANS.md and docs/TESTING.md.
 
 ## Ordered AI task plan increment (native handoff acceptance open)
 
@@ -195,7 +209,7 @@ Artifacts are intentionally ignored by Git and are not normal user app data. Eac
 ## Remaining acceptance gates and limitations
 
 - Windows 11 clean-machine standard-user launch/install compatibility, Narrator/keyboard audit, high contrast/DPI/multimonitor and resize checks.
-- Latest full regression is not clean: 955/956, with the ordered-plan CanPreview failure described above. One isolated pass does not close it.
+- The identified task-plan discard/disposal ordering race now has deterministic pre-fix failure evidence and a passing 960/960 full regression. Native AI-plan foreground handoff, Windows 11 and independent security/reliability acceptance remain open; a green test suite does not waive them.
 - Manual notification-menu interaction/overflow behavior and Explorer restart recovery; registration is tested, these visual/lifecycle cases are not yet certified.
 - Physical audio, permissions, disconnection, wake-word accuracy and acoustic latency; endpoint enumeration is not capture verification.
 - Production performance targets, independent security review, signed MSIX/installer, clean update/rollback/uninstall. Actual standard-user Windows 11 sign-in launch/policy and safe startup-entry migration/removal across installation updates remain unverified.

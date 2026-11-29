@@ -25,7 +25,7 @@ Future execution: understand -> typed plan -> schema validation -> policy/approv
 | AutomationHost | On-demand, isolated MTA UI Automation pattern access; no product window | Core, WindowsDesktop UIA/Win32 |
 | AI (Phase 2) | Provider adapters, SSE streaming, tool proposals | Core, never Windows execution |
 | Security (Phase 2/4) | Credential vault, policy, approval tokens | Core, native credential APIs |
-| Speech / Audio (Phase 3) | Separate wake-word, ASR, TTS, capture/VAD/playback | Core, worker threads |
+| Speech / Audio (Phase 3) | Optional experimental local KWS, selected Windows SAPI ASR/TTS, bounded capture/VAD/playback | Core, worker threads |
 | Tools / Automation (Phase 4/5) | Schemas, verified tools, durable typed plans | Core, Security, Windows |
 | Vision (Phase 5) | Consent-mediated capture, OCR, model routing | Core, Security |
 | Memory (Phase 6) | Authorized memory, search, retention, import/export | Core, Infrastructure |
@@ -131,7 +131,7 @@ Core exposes immutable registration snapshots and an inspect/apply contract. The
 
 SignInStartupViewModel owns two-minute monotonic, exact-instance, single-use reviews and revocation. A native read-only ContentDialog checks the complete disclosure and defaults to Cancel. The Settings view is separate from preference saving; no preference can silently reinstall the entry. App DI owns the service/view model; navigation/deactivation/Stop/shutdown revoke review and shutdown waits for in-flight work. The publish manifest includes SignInStartupView.xbf among 14 required files.
 
-This is not a provider/command/routine capability and grants no microphone or automatic execution permissions. It starts the ordinary visible app with its fixed data directory, not a closed-app scheduler. Registration state is not proof of actual OS sign-in launch or Startup apps policy enablement. Signed installation, update/uninstall migration, standard-user Windows 11 sign-in and background reminder scheduling remain separate open gates. See SIGN_IN_STARTUP.md for current evidence, including the unresolved ordered-plan failure in the latest 955/956 full regression.
+This is not a provider/command/routine capability and grants no microphone or automatic execution permissions. It starts the ordinary visible app with its fixed data directory, not a closed-app scheduler. Registration state is not proof of actual OS sign-in launch or Startup apps policy enablement. Signed installation, update/uninstall migration, standard-user Windows 11 sign-in and background reminder scheduling remain separate open gates. See SIGN_IN_STARTUP.md for current evidence, including the historical 955/956 ordered-plan failure. Its later parent/child revocation-order fix and current 960/960 regression are recorded in AI_TASK_PLANS.md; full native plan handoff remains open.
 
 ## Verification gates and risks
 

@@ -213,7 +213,7 @@ public sealed partial class CommandsViewModel : INotifyPropertyChanged, IDisposa
         try { operation?.Cancel(); } catch (ObjectDisposedException) { }
         Status = busy ? "Stop requested. Windows may already have changed; wait for cleanup before retrying." : "Pending action canceled. Create a fresh preview to continue.";
     }
-    public void Dispose() { if (disposed) return; disposed = true; taskPlanRegistration.Dispose(); taskPlan?.Dispose(); taskPlan = null; taskPlanStep = null; DiscardImportedSuggestion(); Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
+    public void Dispose() { if (disposed) return; disposed = true; taskPlanRegistration.Dispose(); var previous = taskPlan; taskPlan = null; taskPlanStep = null; DiscardImportedSuggestion(); previous?.Dispose(); Cancel(); ClearOutput(); permissions.Changed -= PermissionsChanged; }
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     { if (EqualityComparer<T>.Default.Equals(field, value)) return false; field = value; Changed(name); return true; }
     private void Changed(string? name) { PropertyChanged?.Invoke(this, new(name)); if (name == nameof(CanPreview)) PropertyChanged?.Invoke(this, new(nameof(CanCaptureRoutineAction))); }
