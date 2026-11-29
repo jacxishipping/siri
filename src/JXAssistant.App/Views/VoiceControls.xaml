@@ -1,0 +1,30 @@
+<UserControl x:Class="JXAssistant.App.Views.VoiceControls"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Expander x:Name="VoiceExpander" Header="Voice and microphone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Collapsed="Voice_Collapsed" AutomationProperties.AutomationId="VoiceExpander">
+    <StackPanel Spacing="12">
+      <TextBlock Text="Uses installed Windows desktop speech engines. Audio stays in memory; review the transcript before sending text to your AI provider. No wake word or background listening is enabled." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="VoiceStatus" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="VoiceInventoryNotice"/>
+      <Button Content="Refresh devices and speech engines" Click="Refresh_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="VoiceRefresh"/>
+      <ComboBox Header="Microphone (explicit selection required)" ItemsSource="{Binding Microphones}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedMicrophone, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="VoiceMicrophone"/>
+      <ComboBox Header="Installed dictation engine / language" ItemsSource="{Binding Recognizers}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedRecognizer, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="VoiceRecognizer"/>
+      <ToggleSwitch Header="Allow microphone access for this session" IsOn="{Binding AllowMicrophone, Mode=TwoWay}" AutomationProperties.AutomationId="VoiceMicrophoneConsent"/>
+      <TextBlock Text="Hold the button (or hold Space/Enter while it is focused), then release to finalize the live transcript. Start/Finish below is an accessible alternative. Starting while JX speaks stops playback first. Each capture is limited to 30 seconds." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <Button x:Name="HoldButton" Content="Hold to talk" IsEnabled="{Binding CanHold}" LostFocus="Hold_LostFocus" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="VoiceHold" AutomationProperties.HelpText="Hold Space or Enter to record and see provisional text. Release to finish. Starting interrupts playback first. Escape discards the recording."/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Start recording" Click="Start_Click" IsEnabled="{Binding CanStart}" AutomationProperties.AutomationId="VoiceStart"/>
+        <Button Content="Finish recording" Click="Finish_Click" IsEnabled="{Binding CanFinish}" AutomationProperties.AutomationId="VoiceFinish"/>
+        <Button Content="Stop voice" Click="Stop_Click" IsEnabled="{Binding IsBusy}" AutomationProperties.AutomationId="VoiceStop"/>
+      </StackPanel>
+      <TextBlock Text="{Binding Partial}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Provisional transcription; not sent"/>
+      <TextBox Header="Transcript to review (session only)" Text="{Binding Transcript, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="66" MaxHeight="150" MaxLength="16000" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="VoiceTranscript"/>
+      <Button Content="Add transcript to Message (does not send)" Click="Add_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="VoiceAddTranscript"/>
+      <ComboBox Header="Installed speaking voice" ItemsSource="{Binding Voices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedVoice, Mode=TwoWay}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="VoiceSpeakingVoice"/>
+      <NumberBox Header="Speaking rate (-5 slower to 5 faster)" Value="{Binding Rate, Mode=TwoWay}" Minimum="-5" Maximum="5" SmallChange="1" SpinButtonPlacementMode="Compact" IsEnabled="{Binding IsIdle}"/>
+      <ToggleSwitch Header="Speak completed replies for this session" IsOn="{Binding SpeakReplies, Mode=TwoWay}" AutomationProperties.AutomationId="VoiceSpeechConsent"/>
+      <Button x:Name="ReadReply" Content="Read latest completed reply" Click="Read_Click" IsEnabled="False" AutomationProperties.AutomationId="VoiceReadReply"/>
+      <TextBlock Text="Playback uses the Windows default output device. Only completed plain-text answers are spoken (up to 4,000 characters). Stop, leaving this page, or switching away from JX cancels voice activity." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+  </Expander>
+</UserControl>

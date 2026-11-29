@@ -11,7 +11,7 @@ public sealed class SystemInventory : ISystemInventory
     {
         IReadOnlyList<DeviceInfo> capture = [];
         IReadOnlyList<DeviceInfo> playback = [];
-        var notice = "Device enumeration only. Microphone access and recording are not enabled.";
+        var notice = "Inventory only; this refresh does not record. Voice controls require separate session consent.";
         try
         {
             var captureDevices = await DeviceInformation.FindAllAsync(DeviceClass.AudioCapture).AsTask(cancellationToken);

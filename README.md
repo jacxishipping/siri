@@ -2,18 +2,49 @@
 
 A real native Windows assistant foundation: **C# / .NET 11, WinUI 3, Windows App SDK 2.7**. No Electron, Tauri, web shell, Python runtime, cloud requirement or simulated OS commands.
 
-**This is Phase 1, not a finished voice assistant.** AI, speech, wake-word detection, native command execution, autonomous desktop control and personal memory are not implemented. They are explicitly unavailable in the UI. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
+**This is a development build, not a finished voice assistant.** The native foundation, four chat protocols, session-consented Windows desktop speech and a manually approved Windows commands workspace are implemented with limited local verification. Authorized real-provider, physical-audio and Windows 11 acceptance remain pending. Wake word, acoustic barge-in, AI-executed actions, autonomous desktop control and personal memory remain unavailable. See [development status](DEVELOPMENT_STATUS.md) and the [roadmap](IMPLEMENTATION_ROADMAP.md).
 
 ## What works
 
 - Fluent native dashboard, settings, diagnostics and about/privacy views; light/dark/system themes.
+- Native conversation workspace with configurable endpoint/model, streaming or nonstreaming replies, Stop, explicit failure/incomplete states and in-memory context.
+- Current-user Windows DPAPI credential storage, bound to the exact normalized endpoint/protocol. Keys are not written to ordinary configuration, SQLite or logs.
+- Endpoint consent and explicit Send; no probes or automatic paid calls. Unsaved configuration changes and consent revocation block Send immediately.
+- Bounded HTTP/SSE parsing, HTTPS/literal-loopback validation, no redirects/cookies, total deadlines and conservative configurable retries.
 - Validated, atomically saved local preferences with visible corrupt-file recovery.
 - Real versioned SQLite database, opt-in bounded lifecycle history, retention and confirmed clearing.
 - Content-free, bounded/rotated structured diagnostic logging.
+- Session-default-off Windows command permissions, exact expiring previews, separate approval, cancellation and native result readback.
 - Real notification-area icon with Open/Exit; optional close-to-tray with a safe exit fallback.
 - Optional Ctrl+Alt+J activation, visible registration failures and single-instance activation.
 - Actual OS and audio-endpoint inventory. Enumeration does **not** grant microphone permission or record audio.
 - Cancellation-aware initialization/operations, graceful shutdown and isolated native smoke mode.
+
+## Configure text conversation
+
+Open **Conversation**, choose the implemented API protocol, enter your provider's versioned base URL and exact model ID, and optionally enter its API key. The local default URL does not start or install a model server. OpenAI-compatible/local uses `max_tokens`; OpenAI Chat Completions uses `max_completion_tokens`. Temperature is omitted unless explicitly enabled. Native Anthropic Messages (explicitly pinned to supported version 2023-06-01) and Gemini generateContent adapters are also implemented. Anthropic workspace ID is optional when required by the key; Gemini keys are sent in a header, not the URL.
+
+Explicitly allow sending to the endpoint, then **Save configuration**. Saving is local only. **Send** or Ctrl+Enter submits the current prompt and bounded completed context to the saved provider; provider charges/retention policies may apply. Stop cancels without claiming to undo remote processing or charges. No credentials or paid-provider approval were provided during automated development tests, which use a clearly labeled deterministic loopback fixture rather than a real model.
+
+Messages remain in the current session only. New conversation clears that context; changing the provider endpoint/protocol/model also clears it. Incomplete, filtered, refused and action-proposal turns are not reused as successful context. No model-proposed Windows action is executed.
+
+## Optional Windows desktop speech
+
+In **Conversation > Voice and microphone**, refresh devices/engines, explicitly select a microphone and enable microphone access for this session. Hold **Hold to talk** (or Space/Enter while focused) and release to transcribe; **Start recording / Finish recording** provides an accessible alternative. The live pipeline recognizes while capturing, with provisional text and at most 30 seconds of input. Release finalizes the transcript. Starting while JX speaks stops playback and waits for cleanup before opening the mic; releasing during that wait prevents a late recording. If no engine/device exists it reports unavailable; nothing is downloaded or substituted.
+
+Review the transcript and **Add transcript to Message**; this appends without sending. Explicit **Send** then shares text with the configured AI endpoint. Audio is not saved or submitted by JX. Separately opt into **Speak completed replies**, choose an installed desktop voice and rate, or read the latest completed answer. Output uses the Windows default playback device. Voice consents and transcripts do not persist across restart.
+
+Activity status and Stop remain outside the scroll area. The Windows commands workspace shows its own command status/Stop after canceling voice; other views retain the voice indicator and **Stop voice**. Stop/Escape, navigating away, hiding, app deactivation or shutdown cancels audio and invalidates pending automatic readback. Endpoint notifications revoke a disconnected mic selection/consent; a reconnected/default mic is never selected or started automatically. Refresh, reselect and renew consent to recover. See `docs/VOICE_ENGINE.md` for limits, trusted-engine assumptions and pending physical/Windows 11 tests.
+
+## Manually approved Windows commands
+
+Open **Windows commands**. Capabilities start off on every launch. Enable only the categories you need; refresh allowed applications/audio outputs, or choose a local folder using the native folder picker. A selected folder is not a whole-filesystem grant, and it is not saved by JX.
+
+Choose an action and exact target, then **Create action preview**. Previewing reads authorized metadata but does not run the action or read clipboard text. **Review and run…** opens a separate confirmation with Cancel as the default. Approvals expire after two minutes, are single-use and are revoked by edits, permission changes, Stop, navigation or deactivation. After **Approve and run**, check the verified/rejected/unverified result. Stop is not rollback; never blindly retry an uncertain effect.
+
+Supported requests: discovered application launch with no arbitrary arguments, selected-output volume/mute, bounded plain-text clipboard read/write, and selected-folder list/create/copy/move of regular files. Copy is limited to 128 MiB, no overwrite; traversal/reparse/hard-link content escapes are rejected. Clipboard text is limited to 16,384 UTF-16 characters and is imported only after approval. Results stay in session memory, not command history. Windows clipboard history/cloud sync, shell recent-folder history and other applications are outside JX's control.
+
+Chat cannot execute these actions. No PowerShell, recursive/deletion operation, arbitrary program arguments, window-management automation or elevation fallback is exposed. Packaged activation and actual audio changes still need independent acceptance; see [command architecture and evidence](docs/WINDOWS_COMMANDS.md).
 
 ## Build and run
 
@@ -36,6 +67,8 @@ Bootstrap downloads pinned .NET SDK 11.0.100 from Microsoft, verifies its SHA512
 .\scripts\Test.ps1 -Configuration Release
 .\scripts\Test-Windows.ps1 -Configuration Release
 .\scripts\Test-FailureModes.ps1 -Configuration Release
+.\scripts\Test-Conversation.ps1 -Configuration Release
+.\scripts\Test-Windows11Host.ps1
 ```
 
 `Test-Windows.ps1` requires an interactive Windows desktop. It operates only on a fresh isolated JX app-data directory, uses UI Automation to save settings, verifies tray/hotkey registration, second-instance activation, close-to-tray, real global shortcut restoration, graceful exit and persistent state after restart. It briefly sends the registered Ctrl+Alt+J shortcut to Windows and captures **only its own test window** for visual QA. Do not run concurrent copies of the native tests; they intentionally reserve the same shortcut.
@@ -53,20 +86,25 @@ Default: `%LOCALAPPDATA%\JXAssistant`.
 | Item | Contents |
 | --- | --- |
 | `settings.json` | Nonsecret preferences only; saved on explicit Save |
+| `ai-settings.json` | Nonsecret protocol, endpoint, model, limits and explicit sending consent |
+| `credentials/<scope>.bin` | Current-user DPAPI ciphertext bound to the endpoint/protocol; saved only when a key is supplied |
 | `jxassistant.db` | Schema and optional start/stop/settings-save event types, at most 1,000 retained events |
 | `logs/jx-*.jsonl` | Fixed event names/IDs and exception type/HResult, at most seven rotated files |
 
-Diagnostic history is **off by default**. Disabling it stops new lifecycle records, but existing records remain until cleared or expired. Clear requires confirmation. Logical SQLite deletion is not a secure-erasure guarantee. Logs remain separate for operational errors and contain no prompt/audio/screenshot/key/exception-message content. Local files are not encrypted; same-user processes and administrators can read them. Runtime makes no network requests in this phase. See [SECURITY.md](SECURITY.md).
+Diagnostic history is **off by default**. Disabling it stops new lifecycle records, but existing records remain until cleared or expired. Clear requires confirmation. Logical SQLite deletion is not a secure-erasure guarantee. Logs remain separate for operational errors and contain no prompt/audio/screenshot/key/exception-message content. Ordinary configuration and SQLite are not encrypted. Only API-key files receive DPAPI protection; it is not a boundary against same-user malware or administrators. JX writes no conversation transcript to disk, but cannot guarantee memory/pagefile secure erasure or control provider retention. Runtime network requests occur only on explicit consented Send. See [SECURITY.md](SECURITY.md).
 
 `--data-dir <absolute-directory>` changes the local directory. `--smoke-test <absolute-report-path>` requires an explicit data directory and launches the actual native window, verifies HWND/database/requested native registrations, writes JSON and exits. Test artifacts live in ignored `.artifacts/`; tests never overwrite normal user settings.
+
+`Test-Conversation.ps1` exercises the actual native UI against an isolated deterministic loopback HTTP server, including streaming, Stop, incomplete labeling, clearing, restart and nonpersistence. It is not real-model acceptance. `Test-Windows11Host.ps1` inventories the host and emits a pending manual matrix; exit 2 correctly rejects this Server host, while exit 0 means host eligibility only, never overall acceptance.
 
 ## Structure and next gate
 
 - `src/JXAssistant.App`: WinUI views/MVVM and DI composition.
 - `src/JXAssistant.Core`: platform-neutral contracts and validated state.
 - `src/JXAssistant.Infrastructure`: JSON, SQLite and structured logs.
-- `src/JXAssistant.Windows`: documented Win32 notification/hotkey/single-instance and WinRT inventory.
-- `tests/JXAssistant.Tests`: unit, integration and security test folders; native UI tests are separate PowerShell scripts.
+- `src/JXAssistant.Windows`: native notification/hotkey/single-instance, speech, inventory and typed Windows command backends.
+- 	ests/JXAssistant.Tests: unit, integration and security test folders; native UI tests are separate PowerShell scripts.
+- 	ests/JXAssistant.NativeCommandProbe: standalone disposable native test helper, not part of the application or an AI tool.
 - `docs/ARCHITECTURE.md`: system design, future module boundaries, speech/KWS evaluation, permissions and source references.
 
-Future modules are documented rather than shipped as empty implementations. **The current development host is Windows Server 2025, not Windows 11.** Server launch/test success does not satisfy the Windows 11 acceptance gate. Phase 2 starts after supported Windows 11 lifecycle, theme, tray, keyboard and accessibility verification, not after documentation alone.
+Future modules are documented rather than shipped as empty implementations. **The current development host is Windows Server 2025, not Windows 11.** Server launch/test success does not satisfy the Windows 11 acceptance gate. Supported Windows 11 lifecycle, theme, tray, keyboard, accessibility and physical-audio verification remain required. User-authorized implementation is advancing while these external acceptance gates remain explicitly unverified.

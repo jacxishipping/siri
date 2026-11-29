@@ -6,6 +6,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
 
 namespace JXAssistant.App;
@@ -19,12 +20,21 @@ public sealed partial class MainWindow : Window
     public DesktopIntegrationStatus? IntegrationStatus { get; private set; }
     public event Action? ExitRequested;
 
-    public MainWindow(AssistantViewModel model, CancellationToken lifetime)
+    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, CancellationToken lifetime)
     {
         this.model = model;
         this.lifetime = lifetime;
         InitializeComponent();
         Root.DataContext = model;
+        ConversationPage.Attach(conversation, voice, lifetime);
+        VoiceActivity.DataContext = voice;
+        CommandActivity.DataContext = commands;
+        CommandsPage.Attach(commands, WinRT.Interop.WindowNative.GetWindowHandle(this), lifetime);
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            { ConversationPage.SuspendVoice(); CommandsPage.Stop(); }
+        };
         Title = "JX Assistant";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
@@ -47,8 +57,17 @@ public sealed partial class MainWindow : Window
         { model.IntegrationStatus = "Native notification window could not be created. The main window remains usable; close-to-tray is unavailable."; }
     }
 
+    private void StopVoice_Click(object sender, RoutedEventArgs args) => ConversationPage.SuspendVoice();
+    private void StopAllAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    { args.Handled = true; ConversationPage.SuspendVoice(); CommandsPage.Stop(); }
+
+    public void SuspendCommands() => CommandsPage.Suspend();
+    private void StopCommand_Click(object sender, RoutedEventArgs args) => CommandsPage.Stop();
+
+
     public void ShowAssistant()
     {
+        if (ReferenceEquals(Navigation.SelectedItem, CommandsNav)) CommandsPage.ActivateWorkspace();
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized) presenter.Restore();
         Activate();
@@ -81,6 +100,8 @@ public sealed partial class MainWindow : Window
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        ConversationPage.SuspendVoice();
+        CommandsPage.Suspend();
         if (allowClose) return;
         args.Cancel = true;
         if (model.ActivePreferences.CloseToTray && desktop?.IconPresent == true) AppWindow.Hide();
@@ -100,12 +121,19 @@ public sealed partial class MainWindow : Window
     {
         if (AssistantPage is null) return;
         var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+        if (tag != "conversation") ConversationPage.SuspendVoice();
+        if (tag == "commands") CommandsPage.ActivateWorkspace(); else CommandsPage.Suspend();
+        CommandsPage.Visibility = tag == "commands" ? Visibility.Visible : Visibility.Collapsed;
+        CommandActivity.Visibility = tag == "commands" ? Visibility.Visible : Visibility.Collapsed;
+        VoiceActivity.Visibility = tag == "commands" ? Visibility.Collapsed : Visibility.Visible;
         AssistantPage.Visibility = tag == "assistant" ? Visibility.Visible : Visibility.Collapsed;
+        ConversationPage.Visibility = tag == "conversation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsPage.Visibility = tag == "diagnostics" ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void OpenConversation_Click(object sender, RoutedEventArgs args) => Navigation.SelectedItem = ConversationNav;
     private void OpenSettings_Click(object sender, RoutedEventArgs args) => Navigation.SelectedItem = SettingsNav;
     private async void Save_Click(object sender, RoutedEventArgs args) => await RunOperationAsync(model.SaveAsync);
     private async void Refresh_Click(object sender, RoutedEventArgs args) => await RunOperationAsync(model.RefreshAsync);

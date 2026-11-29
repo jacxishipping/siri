@@ -1,0 +1,72 @@
+<UserControl x:Class="JXAssistant.App.Views.CommandsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:JXAssistant.App.Views">
+  <UserControl.Resources><local:BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Windows commands" Style="{ThemeResource TitleLargeTextBlockStyle}"/>
+      <TextBlock Text="Manual, permission-gated actions. Preview, approve, then check the result. Chat cannot execute these commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+    <Expander Header="Permissions for this session" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <StackPanel Spacing="12">
+        <TextBlock Text="All permissions start off. Grant only what you need; each action still needs its own confirmation. Revoking permission cancels pending work, but cannot undo an action already dispatched." TextWrapping="Wrap"/>
+        <Grid ColumnSpacing="20" RowSpacing="4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <CheckBox Content="Open applications" IsChecked="{Binding AllowApplications, Mode=TwoWay}" AutomationProperties.AutomationId="CommandAllowApps"/>
+          <CheckBox Grid.Column="1" Content="Change output audio" IsChecked="{Binding AllowAudio, Mode=TwoWay}" AutomationProperties.AutomationId="CommandAllowAudio"/>
+          <CheckBox Grid.Row="1" Content="Read/write clipboard" IsChecked="{Binding AllowClipboard, Mode=TwoWay}" AutomationProperties.AutomationId="CommandAllowClipboard"/>
+          <CheckBox Grid.Row="1" Grid.Column="1" Content="Selected-folder operations" IsChecked="{Binding AllowFiles, Mode=TwoWay}" AutomationProperties.AutomationId="CommandAllowFiles"/>
+        </Grid>
+        <Button Content="Refresh allowed applications and outputs" Click="Refresh_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandRefresh"/>
+        <StackPanel Spacing="8" Visibility="{Binding AllowFiles, Converter={StaticResource BoolVisibility}}">
+          <TextBlock Text="{Binding FileRoot}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandRoot"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Choose local folder" Click="ChooseFolder_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandChooseFolder"/>
+            <Button Content="Forget folder" Click="ForgetFolder_Click" IsEnabled="{Binding IsIdle}"/>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+    <ContentControl IsEnabled="{Binding IsIdle}" HorizontalContentAlignment="Stretch">
+    <StackPanel Spacing="12">
+      <ComboBox Header="Action" SelectedIndex="{Binding ActionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="CommandAction">
+        <ComboBoxItem Content="Open application"/><ComboBoxItem Content="Set output volume"/><ComboBoxItem Content="Mute or unmute output"/>
+        <ComboBoxItem Content="Read clipboard text"/><ComboBoxItem Content="Replace clipboard text"/>
+        <ComboBoxItem Content="List folder"/><ComboBoxItem Content="Create folder"/><ComboBoxItem Content="Copy file"/><ComboBoxItem Content="Move or rename file"/>
+      </ComboBox>
+      <ComboBox Header="Discovered application (refresh after enabling permission)" ItemsSource="{Binding Applications}" SelectedItem="{Binding SelectedApplication, Mode=TwoWay}" DisplayMemberPath="Name" HorizontalAlignment="Stretch" Visibility="{Binding IsApplicationAction, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="CommandApplication"/>
+      <ComboBox Header="Output device (selected endpoint only)" ItemsSource="{Binding AudioOutputs}" SelectedItem="{Binding SelectedAudio, Mode=TwoWay}" DisplayMemberPath="Name" HorizontalAlignment="Stretch" Visibility="{Binding IsAudioAction, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="CommandAudioOutput"/>
+      <NumberBox Header="Output volume (%)" Value="{Binding VolumePercent, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" Visibility="{Binding IsVolumeAction, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="CommandVolume"/>
+      <CheckBox Content="Mute the selected output (clear to unmute)" IsChecked="{Binding Muted, Mode=TwoWay}" Visibility="{Binding IsMuteAction, Converter={StaticResource BoolVisibility}}"/>
+      <TextBox Header="Exact replacement text" Text="{Binding ClipboardText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="16384" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="180" Visibility="{Binding IsClipboardWrite, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="CommandClipboardText"/>
+      <StackPanel Spacing="12" Visibility="{Binding IsFileAction, Converter={StaticResource BoolVisibility}}">
+        <TextBox Header="{Binding SourceLabel}" Text="{Binding SourcePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" AutomationProperties.AutomationId="CommandFileSource"/>
+        <TextBox Header="Name contains (optional, not a wildcard)" Text="{Binding NameFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Visibility="{Binding IsListing, Converter={StaticResource BoolVisibility}}"/>
+        <TextBox Header="Destination relative file (must not exist)" Text="{Binding DestinationPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" Visibility="{Binding IsTransfer, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="CommandFileDestination"/>
+        <TextBlock Text="Local folder only. No traversal, reparse links, overwrite, recursive operations or deletion. Copy limit: 128 MiB. Listings read metadata, not file contents." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      </StackPanel>
+    </StackPanel>
+    </ContentControl>
+    <Button Content="Create action preview" Click="Prepare_Click" IsEnabled="{Binding CanPreview}" AutomationProperties.AutomationId="CommandPrepare"/>
+    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding PreviewTitle}" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <TextBlock Text="{Binding PreviewDescription}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandPreviewDescription"/>
+        </ScrollViewer>
+        <TextBlock Text="Previews expire after two minutes and can be used once. Changes to inputs, permissions or Windows targets require a fresh preview." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <Button Content="Review and run…" Click="Review_Click" IsEnabled="{Binding CanApprove}" AutomationProperties.AutomationId="CommandReview"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Spacing="10">
+      <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="Session result" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/><Button Content="Clear result" Click="Clear_Click"/></StackPanel>
+      <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="220" AutomationProperties.Name="Session command output" AutomationProperties.AutomationId="CommandOutput"/>
+      <ListView ItemsSource="{Binding Files}" MaxHeight="250" SelectionMode="None" AutomationProperties.Name="Approved folder entries">
+        <ListView.ItemTemplate><DataTemplate><StackPanel Padding="0,4"><TextBlock Text="{Binding Name}" TextWrapping="Wrap"/><TextBlock Text="{Binding ModifiedUtc}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel></DataTemplate></ListView.ItemTemplate>
+      </ListView>
+      <TextBlock Text="Targets, previews and results stay in memory, not command history. Clear result or leave this workspace to remove displayed output. This is not secure erasure; other apps and Windows clipboard history are outside JX's control." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

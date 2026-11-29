@@ -1,0 +1,70 @@
+<UserControl x:Class="JXAssistant.App.Views.ConversationView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:JXAssistant.App.Views">
+  <UserControl.Resources><local:BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Conversation" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+      <TextBlock Text="Chat with your chosen provider. Optional Windows desktop speech is available below. Chat cannot run actions; use the separate Windows commands workspace for manually approved commands." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    </StackPanel>
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="ChatStatus" AutomationProperties.LiveSetting="Polite" />
+    <Expander Header="Provider configuration" IsEnabled="{Binding IsIdle}" IsExpanded="{Binding ConfigurationExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <ScrollViewer MaxHeight="390" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" Padding="0,0,12,8">
+          <ComboBox Header="API protocol" SelectedIndex="{Binding ProtocolIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="ChatProtocol">
+            <ComboBoxItem Content="OpenAI-compatible / local"/><ComboBoxItem Content="OpenAI Chat Completions"/><ComboBoxItem Content="Anthropic Messages (2023-06-01)"/><ComboBoxItem Content="Gemini generateContent"/>
+          </ComboBox>
+          <TextBlock Text="{Binding ProtocolGuide}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ChatProtocolGuide"/>
+          <TextBox Header="Provider base URL (include API version path)" Text="{Binding BaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="2048" AutomationProperties.AutomationId="ChatEndpoint" />
+          <TextBlock Text="Use HTTPS, or literal loopback HTTP such as http://127.0.0.1:1234/v1/. Redirects are blocked." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <TextBox Header="Model served by this endpoint" Text="{Binding Model, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.AutomationId="ChatModel" />
+          <TextBox Header="Anthropic workspace ID (only if required by your key)" Text="{Binding AnthropicWorkspaceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="128" Visibility="{Binding IsAnthropic, Converter={StaticResource BoolVisibility}}" AutomationProperties.AutomationId="ChatWorkspace"/>
+          <PasswordBox x:Name="ApiKey" Header="API key (optional for local providers)" MaxLength="4096" PasswordRevealMode="Hidden" AutomationProperties.AutomationId="ChatApiKey" />
+          <TextBlock Text="{Binding KeyStatus}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <ToggleSwitch Header="Allow messages to be sent to this endpoint" IsOn="{Binding Enabled, Mode=TwoWay}" AutomationProperties.AutomationId="ChatConsent" />
+          <TextBlock Text="Sending shares this conversation's context with the saved provider. Provider charges and retention policies may apply. Saving does not contact the provider." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <ToggleSwitch Header="Stream responses" IsOn="{Binding Streaming, Mode=TwoWay}" AutomationProperties.AutomationId="ChatStreaming" />
+          <Expander Header="Request limits" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="12">
+              <NumberBox Header="Maximum output tokens (1–32768)" Value="{Binding MaxOutputTokens, Mode=TwoWay}" Minimum="1" Maximum="32768" SpinButtonPlacementMode="Compact" />
+              <NumberBox Header="Context character limit (2000–100000)" Value="{Binding MaxContextCharacters, Mode=TwoWay}" Minimum="2000" Maximum="100000" SpinButtonPlacementMode="Compact" />
+              <TextBlock Text="This is a local character budget, not a tokenizer or a guarantee of the model's context capacity. Oldest complete turns are omitted when needed." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <NumberBox Header="Total timeout in seconds (5–600)" Value="{Binding TimeoutSeconds, Mode=TwoWay}" Minimum="5" Maximum="600" SpinButtonPlacementMode="Compact" />
+              <NumberBox Header="Retries for explicit transient HTTP rejections (0–2)" Value="{Binding MaxRetries, Mode=TwoWay}" Minimum="0" Maximum="2" SpinButtonPlacementMode="Compact" />
+              <TextBlock Text="No retries after partial output or ambiguous connection failures. Start with zero to avoid unintended repeat requests." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <ToggleSwitch Header="Send temperature parameter (only if supported)" IsOn="{Binding IncludeTemperature, Mode=TwoWay}" />
+              <NumberBox Header="Temperature (0–2)" Value="{Binding Temperature, Mode=TwoWay}" Minimum="0" Maximum="2" IsEnabled="{Binding IncludeTemperature}" />
+            </StackPanel>
+          </Expander>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="Save configuration" Click="Save_Click" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="ChatSave" />
+            <Button Content="Remove saved key" Click="DeleteKey_Click" AutomationProperties.AutomationId="ChatDeleteKey" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Expander>
+    <ListView x:Name="Transcript" ItemsSource="{Binding Messages}" Height="300" SelectionMode="None" AutomationProperties.Name="Conversation transcript" AutomationProperties.AutomationId="ChatTranscript">
+      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListView.ItemContainerStyle>
+      <ListView.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Spacing="6" Padding="4,12">
+            <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="{Binding Sender}" FontWeight="SemiBold"/><TextBlock Text="{Binding State}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+          </StackPanel>
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+    <local:VoiceControls x:Name="VoicePanel" />
+    <TextBox Header="Message" Text="{Binding Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="86" MaxHeight="180" MaxLength="16000" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatInput">
+      <TextBox.KeyboardAccelerators><KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="SendAccelerator_Invoked"/></TextBox.KeyboardAccelerators>
+    </TextBox>
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Content="Send" Click="Send_Click" IsEnabled="{Binding CanSend}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="ChatSend" />
+      <Button Content="Stop" Click="Stop_Click" IsEnabled="{Binding IsSending}" AutomationProperties.AutomationId="ChatStop" />
+      <Button Content="New conversation" Click="Clear_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="ChatClear" />
+      <ProgressRing IsActive="{Binding IsSending}" Width="20" Height="20" />
+    </StackPanel>
+    <TextBlock Text="Ctrl+Enter sends. Replies may be wrong. No Windows actions are executed. Conversation content is not saved to disk by JX." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+  </StackPanel>
+</UserControl>

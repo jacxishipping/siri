@@ -1,8 +1,10 @@
 <Window x:Class="JXAssistant.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:JXAssistant.App.Views">
   <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
   <Grid x:Name="Root">
+    <Grid.KeyboardAccelerators><KeyboardAccelerator Key="Escape" Invoked="StopAllAccelerator_Invoked"/></Grid.KeyboardAccelerators>
     <Grid.Resources>
       <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
@@ -16,7 +18,7 @@
         <Setter Property="TextWrapping" Value="Wrap" />
       </Style>
     </Grid.Resources>
-    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid x:Name="TitleBar" Background="Transparent" Padding="20,0,160,0">
       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
         <Border Width="24" Height="24" CornerRadius="7" Background="#315EE7"><TextBlock Text="JX" FontSize="11" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
@@ -29,11 +31,13 @@
         PaneTitle="Workspace" SelectionChanged="Navigation_SelectionChanged">
       <NavigationView.MenuItems>
         <NavigationViewItem x:Name="AssistantNav" Content="Assistant" Tag="assistant" ToolTipService.ToolTip="Assistant"><NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="ConversationNav" AutomationProperties.AutomationId="ConversationNavigation" Content="Conversation" Tag="conversation" ToolTipService.ToolTip="Conversation"><NavigationViewItem.Icon><SymbolIcon Symbol="Message" /></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem x:Name="CommandsNav" Content="Windows commands" Tag="commands" AutomationProperties.AutomationId="CommandsNavigation" ToolTipService.ToolTip="Windows commands"><NavigationViewItem.Icon><SymbolIcon Symbol="Permissions"/></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="SettingsNav" Content="Settings" Tag="settings" ToolTipService.ToolTip="Settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
         <NavigationViewItem x:Name="DiagnosticsNav" Content="Diagnostics" Tag="diagnostics" ToolTipService.ToolTip="Diagnostics"><NavigationViewItem.Icon><SymbolIcon Symbol="Repair" /></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
       <NavigationView.FooterMenuItems><NavigationViewItem Content="About and privacy" Tag="about" ToolTipService.ToolTip="About and privacy"><NavigationViewItem.Icon><SymbolIcon Symbol="Help" /></NavigationViewItem.Icon></NavigationViewItem></NavigationView.FooterMenuItems>
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer AutomationProperties.AutomationId="WorkspaceScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Padding="32,20,32,32" Spacing="20" MaxWidth="1120" HorizontalAlignment="Stretch">
           <InfoBar IsOpen="{Binding HasNotice}" IsClosable="False" Severity="Informational" Title="Local status" Message="{Binding Notice}" />
           <StackPanel x:Name="AssistantPage" Spacing="20">
@@ -47,18 +51,20 @@
                 </Grid>
                 <StackPanel Grid.Column="1" Spacing="12">
                   <StackPanel Orientation="Horizontal" Spacing="10"><ProgressRing IsActive="{Binding IsBusy}" Width="20" Height="20"/><TextBlock Text="{Binding Status}" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap" /></StackPanel>
-                  <TextBlock Text="Local services are the foundation. Voice, AI conversations, and desktop actions are not enabled in this build." Style="{StaticResource Muted}" />
-                  <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Refresh status" Click="Refresh_Click" IsEnabled="{Binding IsIdle}"/><Button Content="Open settings" Click="OpenSettings_Click" Style="{ThemeResource AccentButtonStyle}" /></StackPanel>
+                  <TextBlock Text="Conversations and optional Windows desktop speech are available. Configure a provider, then explicitly enable voice for this session." Style="{StaticResource Muted}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Refresh status" Click="Refresh_Click" IsEnabled="{Binding IsIdle}"/><Button Content="Open settings" Click="OpenSettings_Click" /><Button Content="Open conversation" Click="OpenConversation_Click" Style="{ThemeResource AccentButtonStyle}" /></StackPanel>
                 </StackPanel>
               </Grid>
             </Border>
             <Grid ColumnSpacing="16">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE950;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="On this computer" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding OperatingSystem}" TextWrapping="Wrap"/><TextBlock Text="{Binding Runtime}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding DatabaseStatus}" Style="{StaticResource Muted}"/></StackPanel></Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE72E;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="Private by default" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="No microphone recording. No screen capture. No runtime network requests." TextWrapping="Wrap"/><TextBlock Text="Conversation history and personal memory are not implemented. Minimal diagnostic history is opt-in." Style="{StaticResource Muted}"/></StackPanel></Border>
+              <Border Grid.Column="1" Style="{StaticResource Card}"><StackPanel Spacing="12"><FontIcon Glyph="&#xE72E;" FontSize="22" HorizontalAlignment="Left"/><TextBlock Text="Private by default" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Microphone access is off by default and requires session consent. No screen capture. AI requests require endpoint opt-in and explicit Send." TextWrapping="Wrap"/><TextBlock Text="Conversations remain in memory for the current session. Personal memory is not implemented. Minimal diagnostic history is opt-in." Style="{StaticResource Muted}"/></StackPanel></Border>
             </Grid>
-            <Border Style="{StaticResource Card}"><StackPanel Spacing="14"><TextBlock Text="Capability availability" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Implemented  ·  Native window, preferences, SQLite diagnostics" TextWrapping="Wrap"/><TextBlock Text="{Binding IntegrationStatus}" Style="{StaticResource Muted}"/><TextBlock Text="Not implemented  ·  AI provider and model (Phase 2)" Style="{StaticResource Muted}"/><TextBlock Text="Not implemented  ·  Wake word, speech, native actions, screen understanding, routines" Style="{StaticResource Muted}"/><TextBlock Text="No active assistant tasks or recorded conversations in this phase." Style="{StaticResource Muted}"/></StackPanel></Border>
+            <Border Style="{StaticResource Card}"><StackPanel Spacing="14"><TextBlock Text="Capability availability" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Implemented  ·  Native window, preferences, SQLite diagnostics" TextWrapping="Wrap"/><TextBlock Text="{Binding IntegrationStatus}" Style="{StaticResource Muted}"/><TextBlock Text="Available  ·  Four chat protocols, opt-in desktop speech and manually approved Windows commands" Style="{StaticResource Muted}"/><TextBlock Text="Not implemented  ·  Wake word, acoustic barge-in, AI-run actions, screen understanding, memory and routines" Style="{StaticResource Muted}"/><TextBlock Text="No autonomous tasks run in this increment. Conversation content is not persisted by JX." Style="{StaticResource Muted}"/></StackPanel></Border>
           </StackPanel>
+          <views:ConversationView x:Name="ConversationPage" Visibility="Collapsed" />
+          <views:CommandsView x:Name="CommandsPage" Visibility="Collapsed" />
           <StackPanel x:Name="SettingsPage" Visibility="Collapsed" Spacing="20">
             <StackPanel Spacing="6"><TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Only operational settings are shown. Changes take effect when saved." Style="{StaticResource Muted}"/></StackPanel>
             <Border Style="{StaticResource Card}"><StackPanel Spacing="18">
@@ -90,10 +96,24 @@
           </StackPanel>
           <StackPanel x:Name="AboutPage" Visibility="Collapsed" Spacing="20">
             <TextBlock Text="Made for Windows. Built on trust." Style="{ThemeResource TitleLargeTextBlockStyle}" TextWrapping="Wrap"/>
-            <Border Style="{StaticResource Card}"><StackPanel Spacing="16"><TextBlock Text="JX Assistant · 0.1.0 foundation" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="C# / .NET 11 · WinUI 3 · Windows App SDK 2.7"/><TextBlock Text="This is a real native foundation, not a finished voice assistant. It does not claim to execute commands or answer AI questions. Future capabilities are gated by behavior and security tests." TextWrapping="Wrap"/><TextBlock Text="Windows 11 is the product target. Validation on Windows Server or a remote session is not Windows 11 release acceptance." Style="{StaticResource Muted}"/><TextBlock Text="The application runs as the current user, never silently elevates, and makes no runtime network requests. See SECURITY.md, docs/ARCHITECTURE.md and DEVELOPMENT_STATUS.md in the repository." Style="{StaticResource Muted}"/></StackPanel></Border>
+            <Border Style="{StaticResource Card}"><StackPanel Spacing="16"><TextBlock Text="JX Assistant · development build" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="C# / .NET 11 · WinUI 3 · Windows App SDK 2.7"/><TextBlock Text="Native chat, opt-in desktop speech and manually approved Windows commands are available. Chat cannot execute commands. This is not a finished hands-free or autonomous assistant; physical-audio and Windows 11 acceptance remain pending." TextWrapping="Wrap"/><TextBlock Text="Windows 11 is the product target. Validation on Windows Server or a remote session is not Windows 11 release acceptance." Style="{StaticResource Muted}"/><TextBlock Text="The application runs as the current user and never silently elevates. Explicit Send actions contact only your saved provider endpoint. API keys are protected with current-user Windows DPAPI; ordinary settings and diagnostic SQLite are not encrypted. See SECURITY.md and DEVELOPMENT_STATUS.md." Style="{StaticResource Muted}"/></StackPanel></Border>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </NavigationView>
+    <Grid x:Name="VoiceActivity" Grid.Row="2" Margin="80,8,32,12" ColumnSpacing="12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding ActivityLabel}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="GlobalVoiceStatus"/>
+      <Button Grid.Column="1" Content="Stop voice" Click="StopVoice_Click" IsEnabled="{Binding IsBusy}" AutomationProperties.AutomationId="GlobalVoiceStop">
+
+      </Button>
+    </Grid>
+    <Grid x:Name="CommandActivity" Grid.Row="2" Margin="80,8,32,12" ColumnSpacing="12" Visibility="Collapsed">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="CommandStatus"/>
+      <Button Grid.Column="1" Content="Stop command" Click="StopCommand_Click" AutomationProperties.AutomationId="GlobalCommandStop">
+
+      </Button>
+    </Grid>
   </Grid>
 </Window>

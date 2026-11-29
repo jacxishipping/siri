@@ -3,7 +3,12 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using JXAssistant.App.ViewModels;
 using JXAssistant.Core;
+using JXAssistant.Core.AI;
+using JXAssistant.Core.Voice;
+using JXAssistant.Core.Commands;
+using JXAssistant.Windows.Commands;
 using JXAssistant.Infrastructure;
+using JXAssistant.Infrastructure.AI;
 using JXAssistant.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -46,16 +51,39 @@ public partial class App : Application
             collection.AddSingleton<IDiagnosticsRepository, SqliteDiagnosticsRepository>();
             collection.AddSingleton<ISystemInventory, SystemInventory>();
             collection.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(localLog));
+            collection.AddSingleton<IAiConfigurationStore, JsonAiConfigurationStore>();
+            collection.AddSingleton<ISecretProtector, WindowsSecretProtector>();
+            collection.AddSingleton<ICredentialVault, ProtectedFileCredentialVault>();
+            collection.AddSingleton(_ => HttpChatProvider.CreateHttpClient());
+            collection.AddSingleton<IChatProvider, HttpChatProvider>();
+            collection.AddSingleton<ConversationViewModel>();
+            collection.AddSingleton<IVoiceService, WindowsVoiceService>();
+            collection.AddSingleton<VoiceViewModel>();
+            collection.AddSingleton<CommandPermissions>();
+            collection.AddSingleton<WindowsCommandBackend>();
+            collection.AddSingleton<ICommandBackend>(provider => provider.GetRequiredService<WindowsCommandBackend>());
+            collection.AddSingleton<ICommandInventory>(provider => provider.GetRequiredService<WindowsCommandBackend>());
+            collection.AddSingleton<CommandBroker>();
+            collection.AddSingleton<CommandsViewModel>();
             collection.AddSingleton<AssistantViewModel>();
             services = collection.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
             var model = services.GetRequiredService<AssistantViewModel>();
-            window = new MainWindow(model, lifetime.Token);
+            var conversation = services.GetRequiredService<ConversationViewModel>();
+            var voice = services.GetRequiredService<VoiceViewModel>();
+            var commands = services.GetRequiredService<CommandsViewModel>();
+            var commandLog = services.GetRequiredService<ILogger<CommandBroker>>();
+            services.GetRequiredService<CommandBroker>().Audit += audit => commandLog.LogInformation(new EventId(310),
+                "Native command phase {Kind} {Phase}.", audit.Kind, audit.Phase);
+            window = new MainWindow(model, conversation, voice, commands, lifetime.Token);
+            services.GetRequiredService<WindowsCommandBackend>().OwnerWindow = WinRT.Interop.WindowNative.GetWindowHandle(window);
             window.ExitRequested += () => _ = ShutdownAsync();
             instance.Listen(() => window.DispatcherQueue.TryEnqueue(window.ShowAssistant));
             window.Activate();
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             startup.CancelAfter(TimeSpan.FromSeconds(20));
             await model.InitializeAsync(startup.Token);
+            await conversation.InitializeAsync(startup.Token);
+            await voice.RefreshAsync(startup.Token);
             if (exiting) return;
             watch.Stop();
             window.SetStartupTime(watch.ElapsedMilliseconds);
@@ -106,6 +134,7 @@ public partial class App : Application
     {
         if (exiting) return;
         exiting = true;
+        window?.SuspendCommands();
         lifetime.Cancel();
         try
         {
@@ -113,6 +142,9 @@ public partial class App : Application
             {
                 var model = services.GetRequiredService<AssistantViewModel>();
                 await model.WhenIdle;
+                await services.GetRequiredService<ConversationViewModel>().WhenIdle;
+                await services.GetRequiredService<VoiceViewModel>().WhenIdle;
+                await services.GetRequiredService<CommandsViewModel>().WhenIdle;
                 if (model.StartupSucceeded && model.ActivePreferences.DiagnosticHistoryEnabled)
                 {
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));

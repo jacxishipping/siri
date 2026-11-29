@@ -1,14 +1,14 @@
 # Development status
 
-Updated November 28, 2026.
+Updated November 29, 2026.
 
 ## Summary
 
-**Phase 1 foundation is implemented and locally verified. Windows 11 acceptance is still pending.** This is not a completed voice assistant or production release. Phase 2 has not been started because the Phase 1 Windows 11 behavioral gate cannot be satisfied on this Server host.
+**The foundation, four native chat protocols, bounded live push-to-talk/desktop speech and manually approved Windows commands are implemented with limited local verification. Windows 11, physical audio and authorized real-provider acceptance are still pending.** This is not a completed voice assistant or production release. The user-authorized expanded roadmap is advancing without pretending the Server host passes Windows 11 gates. The full voice/native-controls/desktop-agent/memory/routines/release objective remains unfinished.
 
 ## Discovery and environment
 
-- Repository initially empty apart from Git metadata; no applicable AGENTS.md. No prior source was overwritten, and no commits/branches/staging were requested or performed.
+- Repository initially empty apart from Git metadata; no applicable AGENTS.md. No prior source was overwritten. The initial milestone was later committed and pushed at the user request; current AI development changes are a subsequent worktree increment.
 - Host: Windows Server 2025 Datacenter 10.0.26100 x64, not Windows 11.
 - Initial toolchain: .NET 8.0.34 runtime only, no SDK/Visual Studio instances; Windows Kits Include empty. Git was not on PATH.
 - AudioSrv/AudioEndpointBuilder running, Remote Audio endpoint reported. No physical microphone or recording verified.
@@ -28,16 +28,46 @@ Updated November 28, 2026.
 - Live native OS/runtime/audio-endpoint inventory without recording or requesting capture permission.
 - Reproducible bootstrap/build/run/test scripts, locked restore, self-contained unpackaged x64 output and isolated native smoke reports/screenshots.
 
+## AI increment implemented
+
+- Native Conversation navigation/view, plain-text selectable transcript, Ctrl+Enter Send, Stop, session clearing and saved endpoint/model/request-limit settings.
+- Four native protocol adapters: OpenAI-compatible, OpenAI Chat Completions, Anthropic Messages (2023-06-01) and Gemini generateContent. Optional streaming/nonstreaming and temperature controls are protocol-aware. No model/server is bundled or downloaded; real-provider acceptance remains pending.
+- Current-user Windows DPAPI vault with endpoint/protocol-scoped entropy, atomic key replacement and explicit key removal. Actual DPAPI round-trip, tampering and wrong-scope tests passed.
+- Explicit endpoint consent; unsaved changes/consent-off block sending immediately, including direct send calls. Initialization/save/restart do not contact providers.
+- HTTPS or literal-loopback HTTP only, no redirects/cookies, bounded request context/SSE/response/tool fragments, cancellation, total deadlines, and retries only for explicit transient rejections before content. No automatic retry of partial/ambiguous requests.
+- In-memory completed-turn context only, cleared on endpoint/protocol/model change. Incomplete/refused/filtered/blocked-action turns are not reused. Model tool proposals cannot execute anything.
+- Deterministic real-loopback and actual-native-UI integration tests are clearly labeled test fixtures, not evidence of real model quality or provider authorization.
+
+## Live voice increment implemented (not full voice acceptance)
+
+- Session-only microphone and spoken-reply consent, explicit microphone selection, installed recognizer/language and voice/rate selection. Inventory does not start audio. No model/language pack is downloaded.
+- Selected-endpoint NAudio.Wasapi 3.3.0 shared PCM feeds live Microsoft System.Speech 11.0.0 dictation: 128,000-byte queue, 30-second/960,000-byte lifetime bound, provisional text, release finalization, abort/unblocking/clearing and fail-closed overrun. No wake word or background listening.
+- Reviewed transcript appends without sending/overwriting the composer; only explicit Send reaches AI. Successful completed plain-text replies alone may be spoken; separate speech consent, limits and cancellation. Stop/navigation/deactivation invalidate even late automatic readback.
+- Global status/Stop outside scroll area; pointer release/cancel/capture-loss and handled keyboard event paths; accessible Start/Finish; shutdown awaits cleanup. Actual physical input/acoustic behavior is not yet certified.
+- Native endpoint state/add/remove/default notifications feed UI-safe recovery notices. Selected loss discards the turn and revokes selection/consent; reconnect/default changes never auto-select or record. Deliberate push-to-talk interruption awaits playback cleanup; releasing/canceling during that wait prevents late capture. Audio buffers are cleared best-effort, not promised secure erasure.
+- Native nonrecording probe: 0 capture endpoints, 1 desktop recognizer, 5 voices, actual 123,268-byte in-memory synthesized WAV. Synthetic-silence recognition used the production SAPI recognition function. Actual SAPI also consumed live PCM and produced provisional/final dictation of generated speech before the producer ended; see `.artifacts/voice/live-pcm-proof.json`. These are not physical recording/playback or general quality evidence.
+
+## Manual Windows commands increment
+
+- Core typed permission broker, independent native backend checks, exact immutable two-minute/single-use previews, native default-Cancel confirmation, one execution at a time, Stop/revocation and honest unverified/after-dispatch outcomes. No automatic retry or rollback claim.
+- OS application discovery; classic no-argument launch proved with a newly built test-owned executable and temporary own Start Menu shortcut, cleaned afterward. Packaged activation is compiled but unverified. Core Audio inventory/readback code exists; no audible volume/mute change was made.
+- Clipboard read/write ran only on a newly created private window station in a single-use helper process: seven core checks, then six boundary checks (padding, maximum prefix, oversized/unterminated/malformed UTF-16 and invalid replacement). The normal clipboard was never accessed; private station release was checked after helper exit.
+- Scoped files: actual temporary-folder list/create/copy/move, SHA-256/no-overwrite publication, source/parent identity changes, traversal/reparse/hard-link rejection and limits. Native UI folder selection → preview → separate approval → actual folder creation/readback passed five file-workflow checks. Earlier separate default-off and canceled clipboard-dialog checks did not read clipboard text; a single combined full UI run is not claimed.
+- A targeted three-check native lifecycle run verified close-to-tray cancels approval, second-instance restoration reactivates the command workspace, fresh previews work after restoration and normal exit completes. Root Escape now has a single activity-cancellation handler; actual keyboard acceptance remains pending. Evidence: `.artifacts/commands/b3cc5bd61ffb4ea6ba53811308c7145b/commands-ui.json`.
+- Paths/results/capabilities/scopes are not app-persisted. Product automation/UIA, AI command execution, recycling, PowerShell and full native-control/Windows 11 acceptance remain unfinished. See docs/WINDOWS_COMMANDS.md.
+
 ## Verified command results
 
 | Command | Actual result |
 | --- | --- |
 | Initial native proof build/launch | Compiled; native HWND observed; normal close exited 0 |
 | `scripts/Build.ps1 -Configuration Release -LockedMode` | Passed, zero warnings and zero errors |
-| `scripts/Test.ps1 -Configuration Release` | 55 passed, zero failed, zero skipped |
+| `scripts/Test.ps1 -Configuration Release` | 271 passed, zero failed, zero skipped (foundation, four chat protocols, actual DPAPI/loopback, limited voice and command broker/viewmodel/native-file tests) |
 | `scripts/Smoke-Test.ps1 -Configuration Release` | Actual WinUI launch; nonzero HWND; schema 1; tray added; zero default diagnostic records; clean exit 0 |
-| `scripts/Test-Windows.ps1 -Configuration Release` | All 10 scripted native lifecycle checks passed |
+| `scripts/Test-Windows.ps1 -Configuration Release` | Historical 10-check pass; current voice regression incomplete: SendInput inserted 0, Win32Error 5. Not a current full pass |
 | `scripts/Test-FailureModes.ps1 -Configuration Release` | All 4 failure-mode groups passed, including 3 early-close launches |
+| `scripts/Test-Conversation.ps1 -Configuration Release` | All 18 actual-native-UI/deterministic-loopback and nonrecording voice-control checks passed |
+| `scripts/Test-Windows11Host.ps1` | Correctly returned exit 2: Server is not an eligible Windows 11 workstation; overall acceptance remains false |
 
 Native lifecycle checks: UIA save of real preferences, dark-theme persistence, tray registration, hotkey registration, second-instance activation/exit, close-to-tray, real Ctrl+Alt+J restoration, graceful exit and SQLite history after restart. Screenshots of the actual light dashboard/dark settings were opened and visually inspected; caption-theme contrast was corrected and reverified.
 
@@ -47,10 +77,12 @@ One initial native test attempt raced atomic replacement while reading settings;
 
 ## Evidence in this checkout
 
-- `.artifacts/tests/foundation.trx`: final Release xUnit results (55/55).
-- `.artifacts/smoke/8b7e0c3f847c49a7aa07cdfda278654b/report.json`: Release native smoke, initialization 1,811 ms on this host, not a performance target.
-- `.artifacts/windows/dc51af005e3d4dc0ba02455e71c9455b/windows-tests.json`: final successful Release lifecycle checks; adjacent actual-window PNGs and restart report.
-- `.artifacts/failure-modes/ff91b31d91f94acc995422ddf3daf7c7/failure-modes.json`: successful Release failure cases.
+- `.artifacts/tests/jxassistant.trx`: current Release xUnit results (271/271).
+- `.artifacts/smoke/bc7c96c8e24742529a5b90f135fe174a/report.json`: manual-command native smoke, initialization 2221 ms on this host, not a performance target.
+- `.artifacts/windows/e213ff7484a84aabb9b820981cc33636/windows-tests.json`: historical successful foundation lifecycle checks, not a current voice-regression pass; adjacent actual-window PNGs and restart report. Current incomplete run: `.artifacts/windows/332ed138a9914c52b664fab9a4383a89/` and `.artifacts/voice-Test-Windows.log` (SendInput rejected).
+- `.artifacts/failure-modes/c821387a8d3940128c277c2940d180c9/failure-modes.json`: current successful Release failure cases.
+- `.artifacts/conversation/198693f698d84e51bbfd2c8e2a932ad1/conversation-tests.json`: 18-check native conversation/nonrecording-voice report and adjacent own-window PNGs; voice input/output layouts were visually inspected. `.artifacts/voice/native-capabilities.json`: limited native speech probe.
+- `.artifacts/acceptance/current-host.json`: factual host/display/audio inventory and unrun manual checklist; Server-host rejection verified.
 
 Artifacts are intentionally ignored by Git and are not normal user app data. Each native test used its own directory; no test changed normal `%LOCALAPPDATA%/JXAssistant` settings.
 
@@ -60,7 +92,7 @@ Artifacts are intentionally ignored by Git and are not normal user app data. Eac
 - Manual notification-menu interaction/overflow behavior and Explorer restart recovery; registration is tested, these visual/lifecycle cases are not yet certified.
 - Physical audio, permissions, disconnection, wake-word accuracy and acoustic latency; endpoint enumeration is not capture verification.
 - Production performance targets, independent security review, signed MSIX/installer, clean update/rollback/uninstall.
-- JSON/SQLite are not encrypted. Logical diagnostic deletion is not secure erasure. Operational logs remain separate from diagnostic-history consent.
-- AI conversation/provider credentials, speech, wake word, native command execution, app/file management, automation/UIA product tools, screen understanding, personal memory, routines, proactive monitoring and release updates remain unimplemented. The UI states this explicitly and does not simulate them.
+- Ordinary JSON/SQLite are not encrypted. Only credential files use current-user DPAPI; same-user malware/administrators remain outside its protection boundary. Logical diagnostic/key deletion and session clearing are not secure-erasure guarantees. Operational logs remain separate from diagnostic-history consent.
+- Authorized real-provider conversation remains unverified; no real credentials or paid calls were used. Four native protocol adapters exist; capability-aware routing/token budgeting remain pending. Live desktop speech, deliberate interruption and endpoint notifications exist; wake word, acoustic barge-in, AI-executed commands, broader app/window management, recycle/deletion/PowerShell, automation/UIA product tools, screen understanding, personal memory, routines, proactive monitoring and release updates remain unimplemented. Manual commands exist with the acceptance limits in docs/WINDOWS_COMMANDS.md. The UI does not simulate them.
 
-See `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `IMPLEMENTATION_ROADMAP.md`, `SECURITY.md`, and `installer/README.md` for decisions and the next gates.
+See `docs/ARCHITECTURE.md`, `docs/VOICE_ENGINE.md`, `docs/TESTING.md`, `IMPLEMENTATION_ROADMAP.md`, `SECURITY.md`, and `installer/README.md` for decisions and the next gates.

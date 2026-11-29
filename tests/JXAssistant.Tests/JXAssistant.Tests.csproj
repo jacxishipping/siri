@@ -5,6 +5,15 @@
     <ProjectReference Include="../../src/JXAssistant.Infrastructure/JXAssistant.Infrastructure.csproj" />
     <Compile Include="../../src/JXAssistant.App/LaunchOptions.cs" Link="LaunchOptions.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/AssistantViewModel.cs" Link="AssistantViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/ConversationViewModel.cs" Link="ConversationViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/VoiceViewModel.cs" Link="VoiceViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/CommandsViewModel.cs" Link="CommandsViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.Windows/WindowsVoiceService.cs" Link="WindowsVoiceService.cs" />
+    <Compile Include="../../src/JXAssistant.Windows/SapiPcmStream.cs" Link="SapiPcmStream.cs" />
+    <Compile Include="../../src/JXAssistant.Windows/Commands/*.cs" Link="Commands/%(Filename)%(Extension)" />
+    <PackageReference Include="System.Speech" Version="11.0.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <Compile Include="../../src/JXAssistant.Windows/WindowsSecretProtector.cs" Link="WindowsSecretProtector.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"><PrivateAssets>all</PrivateAssets></PackageReference>
