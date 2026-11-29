@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     public DesktopIntegrationStatus? IntegrationStatus { get; private set; }
     public event Action? ExitRequested;
 
-    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, ScreenViewModel screen, UiAutomationViewModel automation, PersonalViewModel personal, ReminderViewModel reminders, RoutineViewModel routines, CancellationToken lifetime)
+    public MainWindow(AssistantViewModel model, ConversationViewModel conversation, VoiceViewModel voice, CommandsViewModel commands, ScreenViewModel screen, UiAutomationViewModel automation, PersonalViewModel personal, ReminderViewModel reminders, RoutineViewModel routines, SignInStartupViewModel signInStartup, CancellationToken lifetime)
     {
         this.model = model;
         this.lifetime = lifetime;
@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
         ConversationPage.PersonalContextSettingsRequested += () => Navigation.SelectedItem = PersonalNav;
         ReminderPage.Attach(reminders, lifetime);
         RoutinePage.Attach(routines, lifetime);
+        StartupPage.Attach(signInStartup, lifetime);
         RoutinePage.ComposeRequested += () => Navigation.SelectedItem = CommandsNav;
         CommandsPage.RoutineActionRequested += request => { if (routines.AddAction(request)) Navigation.SelectedItem = RoutinesNav; };
         ReminderAttention.DataContext = reminders;
@@ -67,7 +68,7 @@ public sealed partial class MainWindow : Window
         Activated += (_, args) =>
         {
             if (args.WindowActivationState == WindowActivationState.Deactivated)
-            { ConversationPage.SuspendVoice(); CommandsPage.HandleFocusLoss(); ScreenPage.HandleFocusLoss(); DesktopPage.HandleFocusLoss(); RoutinePage.HandleFocusLoss(); }
+            { ConversationPage.SuspendVoice(); CommandsPage.HandleFocusLoss(); ScreenPage.HandleFocusLoss(); DesktopPage.HandleFocusLoss(); RoutinePage.HandleFocusLoss(); StartupPage.Suspend(); }
         };
         Title = "JX Assistant";
         ExtendsContentIntoTitleBar = true;
@@ -93,9 +94,9 @@ public sealed partial class MainWindow : Window
 
     private void StopVoice_Click(object sender, RoutedEventArgs args) => ConversationPage.SuspendVoice();
     private void StopAllAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    { args.Handled = true; ConversationPage.StopConversation(); CommandsPage.Stop(); ScreenPage.Stop(); DesktopPage.Stop(); RoutinePage.Stop(); }
+    { args.Handled = true; ConversationPage.StopConversation(); CommandsPage.Stop(); ScreenPage.Stop(); DesktopPage.Stop(); RoutinePage.Stop(); StartupPage.Suspend(); }
 
-    public void SuspendCommands() { ConversationPage.StopConversation(); CommandsPage.Suspend(); ScreenPage.Suspend(); DesktopPage.Suspend(); PersonalPage.Suspend(); ReminderPage.Suspend(); RoutinePage.Suspend(); }
+    public void SuspendCommands() { ConversationPage.StopConversation(); CommandsPage.Suspend(); ScreenPage.Suspend(); DesktopPage.Suspend(); PersonalPage.Suspend(); ReminderPage.Suspend(); RoutinePage.Suspend(); StartupPage.Suspend(); }
     private void StopCommand_Click(object sender, RoutedEventArgs args) { ConversationPage.StopConversation(); CommandsPage.Stop(); }
     private void StopScreen_Click(object sender, RoutedEventArgs args) => ScreenPage.Stop();
     private void PauseDesktop_Click(object sender, RoutedEventArgs args) => DesktopPage.Pause();
@@ -146,6 +147,7 @@ public sealed partial class MainWindow : Window
         ScreenPage.Suspend();
         DesktopPage.Suspend();
         RoutinePage.Suspend();
+        StartupPage.Suspend();
         if (allowClose) return;
         args.Cancel = true;
         if (model.ActivePreferences.CloseToTray && desktop?.IconPresent == true) AppWindow.Hide();
@@ -165,6 +167,7 @@ public sealed partial class MainWindow : Window
     {
         if (AssistantPage is null) return;
         var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+        if (tag == "settings") StartupPage.ActivateWorkspace(); else StartupPage.Suspend();
         if (tag != "conversation") ConversationPage.SuspendVoice();
         if (tag == "commands") CommandsPage.ActivateWorkspace(); else CommandsPage.Suspend();
         CommandsPage.Visibility = tag == "commands" ? Visibility.Visible : Visibility.Collapsed;

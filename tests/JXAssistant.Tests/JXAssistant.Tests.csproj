@@ -17,6 +17,8 @@
     <Compile Include="../../src/JXAssistant.App/ViewModels/PersonalViewModel.cs" Link="PersonalViewModel.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/PersonalImports.cs" Link="PersonalImports.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/ReminderViewModel.cs" Link="ReminderViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.App/ViewModels/SignInStartupViewModel.cs" Link="SignInStartupViewModel.cs" />
+    <Compile Include="../../src/JXAssistant.Windows/Startup/WindowsSignInStartupRegistration.cs" Link="Startup/WindowsSignInStartupRegistration.cs" />
     <Compile Include="../../src/JXAssistant.App/ViewModels/RoutineViewModel.cs" Link="RoutineViewModel.cs" />
     <Compile Include="../../src/JXAssistant.Windows/WindowsVoiceService.cs" Link="WindowsVoiceService.cs" />
     <Compile Include="../../src/JXAssistant.Windows/SapiPcmStream.cs" Link="SapiPcmStream.cs" />

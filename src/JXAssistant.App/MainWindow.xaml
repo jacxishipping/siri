@@ -76,7 +76,7 @@
           <views:ReminderView x:Name="ReminderPage" Visibility="Collapsed" />
           <views:RoutineView x:Name="RoutinePage" Visibility="Collapsed" />
           <StackPanel x:Name="SettingsPage" Visibility="Collapsed" Spacing="20">
-            <StackPanel Spacing="6"><TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Only operational settings are shown. Changes take effect when saved." Style="{StaticResource Muted}"/></StackPanel>
+            <StackPanel Spacing="6"><TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Operational preferences take effect when saved. Sign-in startup has its own separate review and confirmation." Style="{StaticResource Muted}"/></StackPanel>
             <Border Style="{StaticResource Card}"><StackPanel Spacing="18">
               <TextBlock Text="Appearance" Style="{ThemeResource SubtitleTextBlockStyle}"/>
               <ComboBox Header="Application theme" SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.AutomationId="ThemeSelector" MinWidth="230"><ComboBoxItem Content="Follow Windows"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/></ComboBox>
@@ -86,7 +86,7 @@
               <ToggleSwitch Header="Show notification-area icon" IsOn="{Binding TrayEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="TrayToggle"/>
               <ToggleSwitch Header="Close window to notification area" IsOn="{Binding CloseToTray, Mode=TwoWay}" IsEnabled="{Binding TrayEnabled}" AutomationProperties.AutomationId="CloseToTrayToggle"/>
               <ToggleSwitch Header="Activate with Ctrl+Alt+J" IsOn="{Binding ShortcutEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="ShortcutToggle"/>
-              <TextBlock Text="No automatic startup entry is installed. Shortcut collisions and tray failures are reported, not hidden." Style="{StaticResource Muted}"/>
+              <TextBlock Text="Startup registration is default-off and separately reviewed below. Shortcut collisions and tray failures are reported, not hidden." Style="{StaticResource Muted}"/>
               <TextBlock Text="{Binding IntegrationStatus}" TextWrapping="Wrap" AutomationProperties.AutomationId="IntegrationStatus"/>
             </StackPanel></Border>
             <Border Style="{StaticResource Card}"><StackPanel Spacing="18">
@@ -97,6 +97,7 @@
               <TextBlock Text="Operational error logs are separate, content-free, and limited to seven rotated local files. Local data is not encrypted." Style="{StaticResource Muted}"/>
             </StackPanel></Border>
             <Button Content="Save preferences" Click="Save_Click" IsEnabled="{Binding IsIdle}" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="SavePreferences"/>
+            <views:SignInStartupView x:Name="StartupPage"/>
           </StackPanel>
           <StackPanel x:Name="DiagnosticsPage" Visibility="Collapsed" Spacing="20">
             <StackPanel Spacing="6"><TextBlock Text="Diagnostics" Style="{ThemeResource TitleLargeTextBlockStyle}"/><TextBlock Text="Live local inventory. Enumeration does not open or record audio devices." Style="{StaticResource Muted}"/></StackPanel>

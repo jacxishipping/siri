@@ -1,0 +1,16 @@
+<UserControl x:Class="JXAssistant.App.Views.SignInStartupView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12" Padding="24">
+  <StackPanel Spacing="12">
+   <TextBlock Text="Start JX at sign-in" Style="{ThemeResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+   <TextBlock Text="Separate from Save preferences. Default-off until you approve an exact current-user startup command. JX opens visibly; this does not enable recording, wake word, AI requests, commands, routines or closed-app scheduling." TextWrapping="Wrap"/>
+   <TextBlock Text="{Binding State}" TextWrapping="Wrap" AutomationProperties.AutomationId="StartupRegistrationState" AutomationProperties.LiveSetting="Polite"/>
+   <TextBlock Text="{Binding CommandLine}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="StartupCommand"/>
+   <Button Content="Review sign-in startup..." Click="Register_Click" IsEnabled="{Binding CanRegister}" AutomationProperties.AutomationId="StartupRegister"/>
+   <Button Content="Review removal of sign-in entry..." Click="Remove_Click" IsEnabled="{Binding CanRemove}" AutomationProperties.AutomationId="StartupRemove"/>
+   <Button Content="Inspect sign-in registration" Click="Refresh_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="StartupRefresh"/>
+   <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="StartupStatus" AutomationProperties.LiveSetting="Polite"/>
+  </StackPanel>
+ </Border>
+</UserControl>

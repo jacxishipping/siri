@@ -235,4 +235,64 @@ public sealed class TaskPlanTests
         await model.ImportTaskPlanAsync(Source(permissions, new("Audio", [new VolumeCommandDraft(30)]))); await model.ReviewNextPlanStepAsync();
         Assert.Null(model.SelectedAudio); model.SelectedAudio = model.AudioOutputs[0]; Assert.True(model.CanPreview); model.VolumePercent = 31; Assert.False(model.CanPreview);
     }
+
+    private sealed class DelayedRevocationContext : SynchronizationContext, IDisposable
+    {
+        public readonly ManualResetEventSlim Entered = new(false);
+        public readonly ManualResetEventSlim Release = new(false);
+        public Task? Callback;
+        public int CallbackThread;
+        public override void Post(SendOrPostCallback callback, object? state)
+        {
+            if (Callback is not null) throw new InvalidOperationException("Only the owned child revocation may be posted.");
+            Callback = Task.Run(() =>
+            {
+                Volatile.Write(ref CallbackThread, Environment.CurrentManagedThreadId);
+                callback(state);
+            });
+            if (!Entered.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException("The old cleanup did not reach its notification boundary.");
+        }
+        public void Dispose() { Release.Set(); Entered.Dispose(); Release.Dispose(); }
+    }
+
+    [Fact] public async Task DiscardedPlanCleanupCannotClearAReplacementPlan()
+    {
+        var permissions = Permissions(); permissions.SetAllowed(CommandCapability.Audio, true);
+        var native = new Native(); using var broker = new CommandBroker(permissions, native);
+        using var context = new DelayedRevocationContext(); var previous = SynchronizationContext.Current;
+        CommandsViewModel model;
+        try { SynchronizationContext.SetSynchronizationContext(context); model = new(permissions, broker, native); }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        using (model)
+        {
+            await model.ImportTaskPlanAsync(Source(permissions)); await model.ReviewNextPlanStepAsync();
+            var delayed = 0;
+            model.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(CommandsViewModel.Preview)
+                    && Environment.CurrentManagedThreadId == Volatile.Read(ref context.CallbackThread)
+                    && Interlocked.Exchange(ref delayed, 1) == 0)
+                {
+                    context.Entered.Set();
+                    if (!context.Release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The delayed old cleanup was not released.");
+                }
+            };
+            try
+            {
+                model.DiscardTaskPlan();
+                await model.ImportTaskPlanAsync(Source(permissions, new("Replacement audio", [new VolumeCommandDraft(30)])));
+                await model.ReviewNextPlanStepAsync();
+                Assert.Null(model.SelectedAudio); model.SelectedAudio = model.AudioOutputs[0];
+            }
+            finally
+            {
+                context.Release.Set();
+                if (context.Callback is not null) await context.Callback.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            Assert.True(model.CanPreview, $"Replacement preview was lost. {model.Status} | {model.TaskPlanState}");
+            Assert.True(model.HasImportedSuggestion); Assert.False(model.CanCaptureRoutineAction); Assert.Empty(native.Executed);
+            await model.PrepareAsync(CancellationToken.None); Assert.NotNull(model.Preview);
+            model.VolumePercent = 31; Assert.False(model.CanPreview); Assert.False(model.CanApprove); Assert.Empty(native.Executed);
+        }
+    }
 }

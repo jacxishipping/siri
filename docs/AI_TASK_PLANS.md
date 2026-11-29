@@ -41,10 +41,16 @@ The separately reviewed saved-context request path forces proposal mode off and 
 
 Host: Windows Server 2025 Datacenter 10.0.26100 x64, **not Windows 11**.
 
-- Final regression: **818 passed, zero failed or skipped**, including **57 plan-specific cases** across `TaskPlanTests` and `TaskPlanConversationTests`. Evidence: `.artifacts/tests/ai-plan-final-regression.trx` and `.artifacts/ai-plan-regression.log`.
+- Earlier plan-milestone regression: **818 passed, zero failed or skipped**, including **57 plan-specific cases** across `TaskPlanTests` and `TaskPlanConversationTests`. Evidence: `.artifacts/tests/ai-plan-final-regression.trx` and `.artifacts/ai-plan-regression.log`.
 - Coverage includes whole-envelope rejection, permission/schema bounds, original-goal provenance, source revocation, monotonic expiry, reference/preview replay resistance, no automatic advancement, uncertain cancellation, explicit idle pause/resume and saved-context tool suppression. Four protocol fixtures cover actual HTTP adapter serialization and plan decoding; these are not authorized real-provider tests.
 - `RealWindowsFileBackendVerifiesTwoPlannedEffectsWithoutAutomaticAdvancement` uses the actual Windows command backend and permission broker in an owned temporary folder. It independently previews and approves directory creation and file copy, checks no automatic second operation and verifies copied bytes. This is real OS file-effect evidence, **not native WinUI end-to-end acceptance**.
 - The published application is `.artifacts/publish-ai-task-plan/28990c60d36146f08b37117b12824ba2/app`. The publish manifest requires 12 files, including `CommandsView.xbf`, alongside the existing native views. Publish evidence is `.artifacts/ai-plan-publish.log`.
+
+### Later full-suite regression remains unresolved (2026-11-29)
+
+The later startup increment's full .artifacts/tests/startup-regression.trx reports **955 passed / 956 total, one failed, zero skipped**. The failure is TaskPlanTests.MissingExactApplicationTargetAndChangedAudioValuesCannotExecute at line 236: CanPreview is false after selecting the audio output. It fails before the subsequent changed-volume assertion; no unauthorized execution occurred in this failure. The test and ordered-plan implementation were not changed for the startup feature.
+
+A single isolated rerun passes in .artifacts/tests/startup-taskplan-isolation.trx. Root cause is not established, and that pass neither proves a fix nor replaces a clean full regression. No guard or parallelism was disabled. Keep this as an open reliability/release gate alongside native foreground handoff acceptance; do not label the latest full suite green. See SIGN_IN_STARTUP.md for the separate startup evidence.
 
 ### Additional foreground tracing (handoff still open)
 
