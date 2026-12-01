@@ -24,7 +24,7 @@
           <TextBlock Text="{Binding FileRoot}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="CommandRoot"/>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Choose local folder" Click="ChooseFolder_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandChooseFolder"/>
-            <Button Content="Forget folder" Click="ForgetFolder_Click" IsEnabled="{Binding IsIdle}"/>
+            <Button Content="Forget folder" Click="ForgetFolder_Click" IsEnabled="{Binding IsIdle}" AutomationProperties.AutomationId="CommandForgetFolder"/>
           </StackPanel>
         </StackPanel>
       </StackPanel>
@@ -87,7 +87,7 @@
       </StackPanel>
     </Border>
     <StackPanel Spacing="10">
-      <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="Session result" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/><Button Content="Clear result" Click="Clear_Click"/></StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="Session result" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/><Button Content="Clear result" Click="Clear_Click" AutomationProperties.AutomationId="CommandClearResult"/></StackPanel>
       <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="220" AutomationProperties.Name="Session command output" AutomationProperties.AutomationId="CommandOutput"/>
       <ListView ItemsSource="{Binding Files}" MaxHeight="250" SelectionMode="None" AutomationProperties.Name="Approved folder entries">
         <ListView.ItemTemplate><DataTemplate><StackPanel Padding="0,4"><TextBlock Text="{Binding Name}" TextWrapping="Wrap"/><TextBlock Text="{Binding ModifiedUtc}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel></DataTemplate></ListView.ItemTemplate>
