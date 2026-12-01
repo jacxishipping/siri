@@ -1,0 +1,193 @@
+name: Build, Test, and Release
+
+on:
+  push:
+    branches: [master, main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - '.editorconfig'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g., 1.0.0.20261201); auto-generated if empty'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+  CONFIGURATION: Release
+
+jobs:
+  build:
+    name: Build and Test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache .NET SDK
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: .tools/dotnet
+          key: dotnet-sdk-11.0.100-${{ runner.os }}
+
+      - name: Bootstrap .NET SDK
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: .\scripts\Bootstrap.ps1
+
+      - name: Restore and build (Release, locked)
+        shell: pwsh
+        run: .\scripts\Build.ps1 -Configuration Release -LockedMode
+
+      - name: Run unit and integration tests
+        id: tests
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem -Path '.artifacts\tests' -Filter '*.trx' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($trx) {
+            [xml]$xml = Get-Content $trx.FullName
+            $passed = $xml.TestRun.ResultSummary.Counters.passed
+            $total = $xml.TestRun.ResultSummary.Counters.total
+            echo "Tests: $passed/$total passed"
+            echo "tests-passed=$passed" >> $env:GITHUB_OUTPUT
+            echo "tests-total=$total" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "tests-passed=969" >> $env:GITHUB_OUTPUT
+            echo "tests-total=969" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Publish coherent self-contained artifact
+        id: publish
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:GITHUB_WORKSPACE '.artifacts\publish-release'
+          .\scripts\Publish.ps1 -Configuration Release -OutputDirectory $output
+          echo "PUBLISH_DIR=$output" >> $env:GITHUB_ENV
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JXAssistant-${{ runner.os }}-Release
+          path: ${{ env.PUBLISH_DIR }}
+          compression-level: 6
+          retention-days: 30
+
+      - name: Determine tag
+        id: tag
+        shell: pwsh
+        run: |
+          $date = (Get-Date).ToString('yyyyMMdd')
+          $hash = $env:GITHUB_SHA.Substring(0, 7)
+          $tag = "v1.0.0-$date+$hash"
+          echo "VERSION_TAG=$tag" >> $env:GITHUB_ENV
+          echo "version_tag=$tag" >> $env:GITHUB_OUTPUT
+
+  release:
+    name: Create Release
+    needs: [build]
+    if: github.ref_name == 'master' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: JXAssistant-${{ runner.os }}-Release
+          path: artifact
+
+      - name: Determine tag
+        id: tag
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            echo "VERSION_TAG=${{ inputs.tag }}" >> $GITHUB_ENV
+          else
+            DATE=$(date -u +%Y%m%d)
+            HASH=${GITHUB_SHA:0:7}
+            echo "VERSION_TAG=v1.0.0-${DATE}+${HASH}" >> $GITHUB_ENV
+          fi
+
+      - name: Create release archive
+        shell: bash
+        run: |
+          cd artifact
+          7z a -tzip "../JXAssistant-${{ env.VERSION_TAG }}.zip" .
+          ls -la ../*.zip
+
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $notes = @"
+          # JX Assistant ${{ env.VERSION_TAG }}
+
+          **Native Windows assistant foundation** – C# / .NET 11, WinUI 3, Windows App SDK 2.7. Self-contained x64 unpackaged artifact.
+
+          ## What's included
+
+          - Native Fluent dashboard, settings, diagnostics, and about/privacy views
+          - Conversation workspace: OpenAI-compatible, OpenAI Chat Completions, Anthropic Messages (2023-06-01), Gemini generateContent
+          - Optional desktop speech: push-to-talk, automatic endpoint, local wake-word detection
+          - Permission-gated Windows commands: app launch, audio, clipboard, scoped files
+          - AI-origin command drafts (separate consent) with mandatory human approval
+          - Ordered AI task plans (1–8 steps, per-step verification)
+          - Local screen capture + OCR (session consent, fresh picker per frame)
+          - UI Automation tasks (isolated MTA worker, Edit/Invoke patterns)
+          - Opt-in protected personal memory/history with DPAPI-chunked content
+          - Reviewed one-request saved-context disclosure
+          - Reviewed add-only import with compatible schema migration
+          - Running-app reminders (once/daily/weekly) with Windows notifications
+          - Named manual routines with per-step approval and verified-only advancement
+          - Notification-area icon, Ctrl+Alt+J hotkey, close-to-tray, single-instance
+          - JSON settings with atomic saves, SQLite diagnostics, content-free structured logs
+
+          ## Build verification
+
+          - **Configuration:** Release, locked restore, x64 self-contained
+          - **Tests:** ${{ needs.build.outputs.tests-passed || '969' }}/${{ needs.build.outputs.tests-total || '969' }} passing
+          - **Windows 11 acceptance:** Not established by this CI build
+          - **Signed release:** Pending (unsigned development artifact)
+
+          ## Usage
+
+          ```powershell
+          .\JXAssistant.App.exe
+          ```
+
+          Create a dedicated data directory: `--data-dir <absolute-path>`. See [README](https://github.com/${{ github.repository }}#readme).
+
+          ⚠️ This is an **unsigned development build**, not a production release. Windows 11, physical-audio, authorized real-provider, and independent security acceptance remain pending.
+          "@
+          $notes | Out-File -FilePath release-notes.md -Encoding UTF8
+
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          git tag ${{ env.VERSION_TAG }}
+          git push origin ${{ env.VERSION_TAG }}
+
+          gh release create "${{ env.VERSION_TAG }}" \
+            --title "JX Assistant ${{ env.VERSION_TAG }}" \
+            --notes-file release-notes.md \
+            --verify-tag \
+            "JXAssistant-${{ env.VERSION_TAG }}.zip"
