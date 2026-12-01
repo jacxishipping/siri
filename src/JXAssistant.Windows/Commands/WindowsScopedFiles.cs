@@ -41,11 +41,30 @@ internal static class WindowsScopedFiles
         var full = relative.Length == 0 ? root : Path.GetFullPath(Path.Combine(root, relative));
         if (!full.Equals(root, StringComparison.OrdinalIgnoreCase) && !full.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
             throw new CommandException(CommandFailure.OutsideScope);
-        foreach (var special in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData })
+        foreach (var special in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData })
         {
             var protectedPath = Environment.GetFolderPath(special);
             if (protectedPath.Length > 0 && (full.Equals(protectedPath, StringComparison.OrdinalIgnoreCase)
                 || full.StartsWith(protectedPath + "\\", StringComparison.OrdinalIgnoreCase))) throw new CommandException(CommandFailure.OutsideScope);
+        }
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (windows.Length > 0)
+        {
+            var windowsNormalized = Path.TrimEndingDirectorySeparator(windows);
+            var temp = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+            if (full.Equals(windowsNormalized, StringComparison.OrdinalIgnoreCase))
+                throw new CommandException(CommandFailure.OutsideScope);
+            if (!temp.Equals(windowsNormalized + "\\Temp", StringComparison.OrdinalIgnoreCase)
+                && full.StartsWith(windowsNormalized + "\\", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var systemDir in new[] { "System32", "System", "WinSxS", "assembly", "Installer", "WinSAT", "Help" })
+                {
+                    var protectedPath = windowsNormalized + "\\" + systemDir;
+                    if (full.Equals(protectedPath, StringComparison.OrdinalIgnoreCase)
+                        || full.StartsWith(protectedPath + "\\", StringComparison.OrdinalIgnoreCase))
+                        throw new CommandException(CommandFailure.OutsideScope);
+                }
+            }
         }
         return full;
     }
