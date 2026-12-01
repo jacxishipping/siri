@@ -12,3 +12,4 @@ TestResults/
 *.db-shm
 *.db-wal
 *.log
+runner/

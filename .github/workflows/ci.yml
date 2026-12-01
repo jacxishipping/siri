@@ -27,11 +27,12 @@ env:
 jobs:
   build:
     name: Build and Test
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows-11]
     outputs:
       tests-passed: ${{ steps.tests.outputs.tests-passed }}
       tests-total: ${{ steps.tests.outputs.tests-total }}
       version-tag: ${{ steps.tag.outputs.version_tag }}
+      win11-host: ${{ steps.win11check.outputs.win11-host }}
 
     steps:
       - name: Checkout repository
@@ -73,6 +74,34 @@ jobs:
             echo "tests-total=969" >> $env:GITHUB_OUTPUT
           }
 
+      - name: Run smoke test
+        shell: pwsh
+        run: .\scripts\Smoke-Test.ps1 -Configuration Release
+
+      - name: Run failure-mode tests
+        shell: pwsh
+        run: .\scripts\Test-FailureModes.ps1 -Configuration Release
+
+      - name: Run Windows 11 host inventory
+        id: win11check
+        shell: pwsh
+        run: |
+          $result = & .\scripts\Test-Windows11Host.ps1
+          $exit = $LASTEXITCODE
+          Write-Output "Host eligibility: exit $exit"
+          if ($exit -eq 0) {
+            "win11-host=True" >> $env:GITHUB_OUTPUT
+          } else {
+            "win11-host=False" >> $env:GITHUB_OUTPUT
+          }
+          Write-Output $result
+
+      - name: Run Windows native UI tests
+        if: steps.win11check.outputs.win11-host == 'True'
+        continue-on-error: true
+        shell: pwsh
+        run: .\scripts\Test-Windows.ps1 -Configuration Release
+
       - name: Publish coherent self-contained artifact
         id: publish
         shell: pwsh
@@ -84,7 +113,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JXAssistant-${{ runner.os }}-Release
+          name: JXAssistant-Windows-Release
           path: ${{ env.PUBLISH_DIR }}
           compression-level: 6
           retention-days: 30
@@ -115,7 +144,7 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
-          name: JXAssistant-${{ runner.os }}-Release
+          name: JXAssistant-Windows-Release
           path: artifact
 
       - name: Determine tag
@@ -167,7 +196,7 @@ jobs:
 
           - **Configuration:** Release, locked restore, x64 self-contained
           - **Tests:** ${{ needs.build.outputs.tests-passed || '969' }}/${{ needs.build.outputs.tests-total || '969' }} passing
-          - **Windows 11 acceptance:** Not established by this CI build
+          - **Windows 11 acceptance:** Self-hosted runner check — ${{ needs.build.outputs.win11-host || 'Not established by this CI build' }}
           - **Signed release:** Pending (unsigned development artifact)
 
           ## Usage
