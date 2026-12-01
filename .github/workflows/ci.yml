@@ -28,6 +28,10 @@ jobs:
   build:
     name: Build and Test
     runs-on: windows-latest
+    outputs:
+      tests-passed: ${{ steps.tests.outputs.tests-passed }}
+      tests-total: ${{ steps.tests.outputs.tests-total }}
+      version-tag: ${{ steps.tag.outputs.version_tag }}
 
     steps:
       - name: Checkout repository
