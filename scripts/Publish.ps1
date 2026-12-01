@@ -6,8 +6,8 @@ if(Test-Path -LiteralPath $output){if(-not (Test-Path -LiteralPath $output -Path
 Push-Location $RepositoryRoot
 try {
  $project='src\JXAssistant.App\JXAssistant.App.csproj'
- Invoke-Dotnet restore $project -p:Platform=x64 ('-p:Configuration='+$Configuration) --locked-mode --nologo
- Invoke-Dotnet publish $project -c $Configuration -p:Platform=x64 --no-restore --nologo -o $output
+ Invoke-Dotnet restore $project '--property:Platform=x64' ('--property:Configuration='+$Configuration) --locked-mode --nologo
+ Invoke-Dotnet publish $project -c $Configuration '--property:Platform=x64' --no-restore --nologo -o $output
  Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $output 'THIRD_PARTY_NOTICES.md')
  $required=@('THIRD_PARTY_NOTICES.md','JXAssistant.App.exe','JXAssistant.App.dll','JXAssistant.Core.dll','JXAssistant.Infrastructure.dll','JXAssistant.Windows.dll','sherpa-onnx.dll','sherpa-onnx-c-api.dll','onnxruntime.dll','JXAssistant.App.pri','MainWindow.xbf','Views\RoutineView.xbf','Views\VoiceControls.xbf','Views\ConversationView.xbf','Views\CommandsView.xbf','Views\PersonalView.xbf','Views\SignInStartupView.xbf','AutomationHost\JXAssistant.AutomationHost.exe')
  $manifest=foreach($relative in $required){
