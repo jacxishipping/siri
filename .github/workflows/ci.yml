@@ -61,6 +61,8 @@ jobs:
         id: tests
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Path '.artifacts\tests' -Force | Out-Null
+          .\scripts\Test.ps1 -Configuration Release
           $trx = Get-ChildItem -Path '.artifacts\tests' -Filter '*.trx' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if ($trx) {
             [xml]$xml = Get-Content $trx.FullName
