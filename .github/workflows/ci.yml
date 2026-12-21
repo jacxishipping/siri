@@ -134,7 +134,7 @@ jobs:
     name: Create Release
     needs: [build]
     if: github.ref_name == 'master' || github.ref_name == 'main'
-    runs-on: ubuntu-latest
+    runs-on: runcloud-standard-4
 
     steps:
       - name: Checkout repository
